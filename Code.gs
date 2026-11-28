@@ -211,6 +211,7 @@ function cacheVider_() {
 }
 function doGet(e) {
   if (e && e.parameter && e.parameter.admin === '1') {
+    exigerAccesPrive_();
     return HtmlService.createHtmlOutputFromFile('Admin').setTitle('Willbwa · Espace privé');
   }
   let txt = null;
@@ -331,7 +332,7 @@ function doPost(e) {
     if (d.piege) return json_({ ok: true });                       // robot : on fait semblant
     // Toute action privée est authentifiée avant le moindre accès aux données.
     if (String(d.type || '').indexOf('admin_') === 0) {
-      exigerAccesPrive_(d);
+      exigerAccesPrive_();
       if (d.type === 'admin_lire') return json_(adminLire_());
       if (d.type === 'admin_modifier') return json_(adminModifier_(d));
       if (d.type === 'admin_creer') return json_(adminCreer_(d));
@@ -953,10 +954,10 @@ function nettoyerDonnees() {
 
 /* ---------- Interface privée Apps Script ---------- */
 function adminBootstrap() {
-  return { clientId: PropertiesService.getScriptProperties().getProperty('WILLBWA_ADMIN_OAUTH_CLIENT_ID') || '' };
+  return { ok: true, email: exigerAccesPrive_() };
 }
-function adminApi(idToken, action, payload) {
-  verifierAccesPrive_(idToken);
+function adminApi(action, payload) {
+  exigerAccesPrive_();
   payload = payload && typeof payload === 'object' ? payload : {};
   if (action === 'admin_lire') return adminLire_();
   if (action === 'admin_modifier') return adminModifier_(payload);
