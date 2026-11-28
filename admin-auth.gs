@@ -1,18 +1,30 @@
 /**
- * Willbwa — garde de l'espace privé.
+ * Willbwa — garde de l'espace privé, sans Google Cloud ni OAuth.
  *
- * La vraie protection est assurée par le déploiement Apps Script :
- * « Qui a accès : Moi uniquement » ET « Exécuter en tant que : utilisateur accédant ».
- * Cela évite tout identifiant OAuth ou configuration Google Cloud.
- *
- * Sur le déploiement public (qui s'exécute en tant que propriétaire),
- * l'adresse active est masquée : l'accès privé est donc refusé.
+ * Étape unique : exécuter configurerAccesPrive() depuis l'éditeur Apps Script.
+ * L'adresse du compte propriétaire est alors enregistrée dans les propriétés privées.
  */
+function configurerAccesPrive() {
+  const email = String(Session.getEffectiveUser().getEmail() || '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw new Error('Impossible de lire ton adresse Google. Vérifie le compte connecté à Apps Script.');
+  }
+  PropertiesService.getScriptProperties().setProperty('WILLBWA_ADMIN_ALLOWED_EMAIL', email);
+  Logger.log('Accès privé configuré pour le compte Google connecté à Apps Script.');
+}
+
+/** Chaque route privée vérifie le compte Google réellement connecté. */
 function verifierAccesPrive_() {
   const actif = String(Session.getActiveUser().getEmail() || '').trim().toLowerCase();
-  const effectif = String(Session.getEffectiveUser().getEmail() || '').trim().toLowerCase();
-  if (!actif || !effectif || actif !== effectif) {
-    throw new Error('Accès privé refusé. Utilise le déploiement « Moi uniquement » qui s’exécute en tant qu’utilisateur accédant.');
+  const autorise = String(
+    PropertiesService.getScriptProperties().getProperty('WILLBWA_ADMIN_ALLOWED_EMAIL') || ''
+  ).trim().toLowerCase();
+
+  if (!autorise) {
+    throw new Error('Accès privé non configuré. Exécute configurerAccesPrive() une fois dans Apps Script.');
+  }
+  if (!actif || actif !== autorise) {
+    throw new Error('Accès refusé : connecte-toi avec le compte Google propriétaire du projet.');
   }
   return actif;
 }
