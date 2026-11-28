@@ -2,24 +2,22 @@
  * Willbwa — accès privé par compte Google Apps Script.
  * Aucun projet Google Cloud ni identifiant OAuth à créer.
  *
- * À exécuter une seule fois depuis Apps Script :
- * configurerAccesPrive('adresse@gmail.com')
+ * À exécuter UNE FOIS depuis l'éditeur Apps Script :
+ * sélectionner configurerAccesPrive_ puis cliquer sur Exécuter.
+ * Le compte Google actuellement connecté à l'éditeur sera autorisé.
+ *
+ * Le suffixe "_" empêche l'appel de cette fonction depuis la page web.
  */
-function configurerAccesPrive(comptesAutorises) {
-  const liste = Array.isArray(comptesAutorises) ? comptesAutorises : [comptesAutorises];
-  const comptes = liste.map(function (e) {
-    return String(e || '').trim().toLowerCase();
-  }).filter(Boolean);
-  if (!comptes.length || comptes.some(function (e) {
-    return !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
-  })) {
-    throw new Error('Indique une adresse e-mail Google valide.');
+function configurerAccesPrive_() {
+  const email = String(Session.getEffectiveUser().getEmail() || '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw new Error('Impossible de lire ton adresse Google dans Apps Script.');
   }
   PropertiesService.getScriptProperties().setProperty(
     'WILLBWA_ADMIN_ALLOWED_EMAILS',
-    JSON.stringify(Array.from(new Set(comptes)))
+    JSON.stringify([email])
   );
-  return 'Accès privé configuré.';
+  Logger.log('Accès privé configuré pour le compte Google de l’éditeur.');
 }
 
 /** Vérifie l'identité Google de la personne qui utilise l'application. */
@@ -29,7 +27,7 @@ function verifierAccesPrive_() {
     throw new Error('Google ne transmet pas ton adresse. Ouvre l’espace privé avec le déploiement « utilisateur accédant ».');
   }
   const raw = PropertiesService.getScriptProperties().getProperty('WILLBWA_ADMIN_ALLOWED_EMAILS');
-  if (!raw) throw new Error('Accès privé non configuré. Exécute configurerAccesPrive avec ton adresse Google.');
+  if (!raw) throw new Error('Accès privé non configuré. Exécute configurerAccesPrive_ dans Apps Script.');
   let allowed;
   try { allowed = JSON.parse(raw); } catch (e) { throw new Error('Configuration privée invalide.'); }
   if (!Array.isArray(allowed) || allowed.indexOf(email) < 0) {
