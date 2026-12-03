@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Espace privé | Willbwa</title>
+<link rel="icon" href="logo.png">
+<style>
+:root{--bg:#f5e9d6;--ink:#3a2616;--soft:#6f5a45;--brun:#6b3d1c;--oak:#b9822f;--card:#fffaf1;--line:#e0cfb4;--ok:#2f6b3f;--non:#a4322a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+[hidden]{display:none!important}
+header{background:#4a3320;color:#fdf1dc;padding:12px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+header img{width:40px;height:40px;border-radius:8px}header b{font-size:20px;margin-right:auto}
+nav{display:flex;gap:6px;overflow-x:auto;padding:10px 16px;background:var(--bg);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:3}
+nav button{white-space:nowrap}
+main{max-width:1000px;margin:auto;padding:16px 16px 90px}
+h2{margin:18px 0 10px;font-size:22px}h3{margin:0;font-size:18px}
+button,.btn{font:600 15px system-ui,sans-serif;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:11px 15px;cursor:pointer;text-decoration:none;display:inline-block}
+button:disabled{opacity:.5;cursor:wait}
+button.on{background:var(--brun);border-color:var(--brun);color:#fff}
+button.vert{background:var(--ok);border-color:var(--ok);color:#fff}
+button.or{background:var(--oak);border-color:var(--oak);color:#1b1208}
+button.rouge{color:var(--non)}header button{background:transparent;color:inherit;border-color:#fdf1dc55}
+.pastille{display:inline-block;min-width:22px;padding:0 6px;margin-left:6px;border-radius:99px;background:var(--non);color:#fff;font-size:13px}
+.carte{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
+.carte.attente{border-left:6px solid var(--oak)}.carte.ok{border-left:6px solid var(--ok)}.carte.non{border-left:6px solid var(--non);opacity:.8}
+.tete{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline}
+.etat{font-size:13px;font-weight:700;padding:3px 10px;border-radius:99px;background:#f1e0bd}
+.ok .etat{background:#d9ecd9;color:var(--ok)}.non .etat{background:#f6dcd8;color:var(--non)}
+.soft{color:var(--soft);font-size:14px}.gros{font-size:20px;font-weight:700}
+.boutons{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+table{width:100%;border-collapse:collapse;margin-top:8px;font-size:15px}
+td,th{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}td.d,th.d{text-align:right;white-space:nowrap}
+.num{display:inline-block;min-width:30px;text-align:center;border:1px solid var(--line);border-radius:6px;padding:0 5px;font-weight:700;background:#fff}
+input,select,textarea{font:inherit;width:100%;padding:10px;border:1px solid #cdbb9e;border-radius:9px;background:#fff;color:var(--ink)}
+input.court{width:78px;padding:8px}
+label{display:grid;gap:4px;font-weight:600;font-size:14px}
+.grille{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;align-items:end}
+.somme{font-size:30px;font-weight:800;margin:4px 0 0}
+.article{display:flex;gap:12px;align-items:center}.article img,.sans{width:64px;height:64px;object-fit:cover;border-radius:8px;background:var(--line);flex:none}
+.sans{display:grid;place-items:center;font-size:11px;color:var(--soft);text-align:center}
+.article div:nth-child(2){flex:1;min-width:0}
+#numero{font-size:30px;font-weight:800;text-align:center}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink);width:min(640px,96vw);max-height:92vh;padding:20px}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+#info{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);max-width:94vw;width:max-content;padding:12px 18px;border-radius:12px;background:var(--ink);color:#fff;font-weight:600;z-index:9}
+#info.erreur{background:var(--non)}
+#connexion{max-width:380px;margin:12vh auto;text-align:center}#connexion form{display:grid;gap:12px;text-align:left}
+.defile{overflow-x:auto}.detail td:first-child{width:46px}
+#impression{display:none}
+@media print{
+  body{background:#fff;color:#000}body>*:not(#impression){display:none!important}#impression{display:block}
+  #impression table{font-size:12px}#impression td,#impression th{border:1px solid #777;padding:5px}#impression tr{page-break-inside:avoid}
+  .cases{letter-spacing:5px;font-size:18px;white-space:nowrap}
+}
+@page{margin:12mm}
+</style>
+</head>
+<body>
+<section id="connexion" hidden>
+  <div class="carte"><img src="logo.png" alt="" width="90" height="90" style="border-radius:14px">
+  <h2>Espace privé</h2>
+  <form id="f-mdp">
+    <input type="text" name="username" value="willbwa" autocomplete="username" hidden>
+    <label>Mot de passe<input id="mdp" type="password" required autocomplete="current-password"></label>
+    <button class="or" type="submit">Se connecter</button>
+    <p id="erreur-mdp" class="soft" role="status"></p>
+  </form></div>
+</section>
+
+<div id="appli" hidden>
+  <header><img src="logo-nav.png" alt=""><b>Espace privé</b><button id="actualiser">Actualiser</button><a class="btn" href="index.html" target="_blank" style="background:transparent;color:inherit;border-color:#fdf1dc55">Voir le site</a><button id="sortir">Se déconnecter</button></header>
+  <nav id="onglets"></nav>
+  <main id="page"></main>
+</div>
+<dialog id="boite"></dialog>
+<div id="info" role="status" hidden></div>
+<div id="impression"></div>
+
+<script>
+const API = 'https://script.google.com/macros/s/AKfycbxlZRauUrycQA1it43JRD2il7eOiUi3Vy1AI3Y5hf9uHrTXdlEvb_WtdwxEsl-A6TxE/exec';
+const $ = s => document.querySelector(s);
+const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const eur = n => (Number(n) || 0).toFixed(2).replace('.', ',') + ' €';
+const nombre = v => Number(String(v).replace(',', '.'));
+const aujourdhui = () => new Date().toLocaleDateString('sv-SE');
+const dateFr = s => { const m = String(s).match(/^(\d{4})-(\d\d)-(\d\d)(.*)/); return m ? m[3] + '/' + m[2] + '/' + m[1] + m[4] : s; };
+const vignette = u => { const m = String(u || '').match(/[-\w]{25,}/); return m ? '<img loading="lazy" alt="" src="https://drive.google.com/thumbnail?id=' + m[0] + '&sz=w160">' : '<span class="sans">pas de photo</span>'; };
+const NOMS_MODE = { liquide: 'Liquide', banque: 'Virement', offert: 'Offert', '': 'Offert' };
+const memoire = {
+  lire: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } },
+  mettre: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+let jeton = memoire.lire('wb_jeton', ''), D = null, onglet = 'commandes', filtre = 'en attente', occupe = false;
+let panier = memoire.lire('wb_panier', { lot: '', lignes: [], lieu: '', mode: 'liquide' });
+
+/* ---------- Échanges avec Google ---------- */
+let minuteur;
+function info(texte, erreur, rester) {
+  const i = $('#info');
+  // une fenêtre ouverte passe au premier plan : le message doit s'y afficher aussi
+  ($('#boite').open ? $('#boite') : document.body).appendChild(i);
+  i.textContent = texte; i.className = erreur ? 'erreur' : ''; i.hidden = false;
+  clearTimeout(minuteur); if (!rester) minuteur = setTimeout(() => { i.hidden = true; }, erreur ? 9000 : 4000);
+}
+async function appel(corps) {
+  const r = await fetch(API, { method: 'POST', body: JSON.stringify(Object.assign({ jeton: jeton }, corps)) });
+  let j;
+  try { j = await r.json(); } catch (e) { throw new Error('Réponse illisible de Google.'); }
+  if (j.deconnecte) { deconnecte(); throw new Error(j.erreur); }
+  if (!j.ok) throw new Error(j.erreur || 'Erreur');
+  if (corps.type.indexOf('admin_') === 0 && corps.type !== 'admin_pdf' && corps.type !== 'admin_deconnexion' && !j.donnees) throw new Error('Le script Google n’est pas encore à jour.');
+  return j;
+}
+async function agir(action, donnees, apres) {
+  if (occupe) return;
+  occupe = true; document.querySelectorAll('button').forEach(b => { b.disabled = true; });
+  info('Enregistrement…', false, true);
+  try {
+    const j = await appel(Object.assign({ type: 'admin_action', action: action }, donnees));
+    D = j.donnees; $('#boite').close(); if (apres) apres(); info(j.message);
+  } catch (e) { info(e.message === 'Failed to fetch' ? 'Pas de connexion. Actualise pour vérifier avant de recommencer.' : e.message, true); }
+  finally { occupe = false; document.querySelectorAll('button').forEach(b => { b.disabled = false; }); afficher(); }
+}
+async function charger() {
+  info('Chargement…', false, true);
+  try { D = (await appel({ type: 'admin_lire' })).donnees; $('#info').hidden = true; montrerAppli(); }
+  catch (e) { if (jeton) { montrerAppli(); info(e.message, true); } }
+}
+function montrerAppli() { $('#connexion').hidden = true; $('#appli').hidden = false; afficher(); }
+function deconnecte() { jeton = ''; D = null; memoire.mettre('wb_jeton', ''); $('#boite').close(); $('#appli').hidden = true; $('#connexion').hidden = false; $('#info').hidden = true; }
+$('#f-mdp').onsubmit = async e => {
+  e.preventDefault();
+  const b = e.target.querySelector('button'), m = $('#erreur-mdp');
+  b.disabled = true; m.textContent = 'Connexion…';
+  try { const j = await appel({ type: 'admin_connexion', mdp: $('#mdp').value }); jeton = j.jeton; D = j.donnees; memoire.mettre('wb_jeton', jeton); $('#mdp').value = ''; m.textContent = ''; montrerAppli(); }
+  catch (err) { m.textContent = err.message === 'Demande inconnue.' || err.message === 'Adresse e-mail invalide.' ? 'Le script Google n’est pas encore à jour.' : err.message; }
+  finally { b.disabled = false; }
+};
+$('#sortir').onclick = () => { appel({ type: 'admin_deconnexion' }).catch(() => {}); deconnecte(); };
+$('#actualiser').onclick = charger;
+
+/* ---------- Structure ---------- */
+const ONGLETS = [['commandes', 'Commandes'], ['vendre', 'Vendre (marché)'], ['argent', 'Argent'], ['articles', 'Articles'], ['marches', 'Marchés'], ['messages', 'Messages'], ['stats', 'Statistiques']];
+function afficher() {
+  if (!D) return;
+  const n = D.commandes.filter(c => c.etat === 'en attente').length;
+  $('#onglets').innerHTML = ONGLETS.map(o => '<button data-o="' + o[0] + '" class="' + (o[0] === onglet ? 'on' : '') + '">' + o[1] + (o[0] === 'commandes' && n ? '<span class="pastille">' + n + '</span>' : '') + '</button>').join('');
+  const y = scrollY;
+  PAGES[onglet]($('#page'));
+  scrollTo(0, y);
+}
+$('#onglets').onclick = e => { const b = e.target.closest('[data-o]'); if (b) { onglet = b.dataset.o; scrollTo(0, 0); afficher(); } };
+function brancher(racine, actions) { racine.querySelectorAll('[data-a]').forEach(b => { b.onclick = () => actions[b.dataset.a](b.dataset.r, b); }); }
+function ouvrirBoite(html) { const b = $('#boite'); document.body.appendChild($('#info')); b.innerHTML = html; if (!b.open) b.showModal(); b.querySelectorAll('[data-fermer]').forEach(x => { x.onclick = () => b.close(); }); return b; }
+
+/* ---------- Commandes ---------- */
+function carteCommande(c) {
+  const classe = c.etat === 'en attente' ? 'attente' : c.etat === 'terminée' ? 'ok' : 'non';
+  const lignes = c.lignes.length ? '<table class="detail">' + c.lignes.map(l => '<tr><td><span class="num">' + esc(l.id) + '</span></td><td>' + l.q + ' × <b>' + esc(l.nom) + '</b>' + (l.com ? '<br><span class="soft">Précision : ' + esc(l.com) + '</span>' : '') + '</td><td class="d">' + eur(l.q * l.prix) + '</td></tr>').join('') + '</table>' : '<p>' + esc(c.texte) + '</p>';
+  const paye = c.etat === 'terminée' && c.total_paye != null ? ' · reçu ' + eur(c.total_paye) + ' (' + (NOMS_MODE[c.paiement] || esc(c.paiement)) + ')' : '';
+  return '<article class="carte ' + classe + '"><div class="tete"><h3>' + esc(c.client) + '</h3><span class="etat">' + (c.etat === 'en attente' ? 'En attente de ta réponse' : c.etat === 'terminée' ? 'Terminée' : 'Annulée') + '</span></div>' +
+    '<div class="soft">' + esc(dateFr(c.date)) + '</div>' +
+    '<p style="margin:8px 0"><b>' + esc(c.remise) + '</b>' + (c.marche ? ' : ' + esc(c.marche) : '') + (c.adresse ? '<br>Adresse : ' + esc(c.adresse) : '') +
+    (c.telephone ? '<br><a href="tel:' + esc(c.telephone.replace(/[^\d+]/g, '')) + '">' + esc(c.telephone) + '</a>' : '') + (c.email ? '<br><a href="mailto:' + esc(c.email) + '?subject=' + encodeURIComponent('Willbwa : ta commande') + '">' + esc(c.email) + '</a>' : '') +
+    (c.note ? '<br>Message : <i>' + esc(c.note) + '</i>' : '') + '</p>' + lignes +
+    '<div class="tete" style="margin-top:8px"><span class="soft">' + paye.replace(' · ', '') + '</span><span class="gros">Total ' + eur(c.total) + '</span></div>' +
+    '<div class="boutons">' + (c.etat === 'en attente' ? '<button class="vert" data-a="finir" data-r="' + esc(c.ref) + '">Terminée et payée</button><button data-a="annuler" data-r="' + esc(c.ref) + '">Annuler</button>' : '') +
+    (c.etat === 'terminée' ? '<button data-a="annuler" data-r="' + esc(c.ref) + '">Annuler</button>' : '') +
+    '<button data-a="pdf" data-r="' + esc(c.ref) + '">PDF à imprimer</button><button class="rouge" data-a="supprimer" data-r="' + esc(c.ref) + '">Supprimer</button></div></article>';
+}
+function terminer(ref) {
+  const c = D.commandes.find(x => x.ref === ref);
+  const b = ouvrirBoite('<h2 style="margin-top:0">Commande de ' + esc(c.client) + '</h2><p class="soft">Prix spécial ou cadeau ? Change le prix à la pièce (0 = offert).</p><table>' +
+    c.lignes.map(l => '<tr><td>' + l.q + ' × ' + esc(l.nom) + '</td><td class="d"><input class="court prix" inputmode="decimal" value="' + l.prix + '" aria-label="Prix à la pièce"> €</td></tr>').join('') +
+    '</table><p class="somme" id="t-final"></p><div class="boutons"><button class="vert" data-m="liquide">Payé en liquide</button><button class="vert" data-m="banque">Payé par virement</button><button class="or" data-m="offert">Offert (0 €)</button><button data-fermer>Retour</button></div>');
+  const champs = [...b.querySelectorAll('.prix')];
+  const maj = () => {
+    const t = champs.reduce((s, i, k) => s + (nombre(i.value) || 0) * c.lignes[k].q, 0);
+    $('#t-final').textContent = 'Reçu : ' + eur(t);
+    b.querySelectorAll('[data-m]').forEach(x => { x.hidden = (x.dataset.m === 'offert') !== (t === 0); });
+  };
+  champs.forEach(i => { i.oninput = maj; }); maj();
+  b.querySelectorAll('[data-m]').forEach(x => { x.onclick = () => agir('commande_terminer', { ref: ref, prix: champs.map(i => i.value), paiement: x.dataset.m }); });
+}
+async function telechargerPdf(ref) {
+  info('Préparation du PDF…', false, true);
+  try {
+    const j = await appel({ type: 'admin_pdf', ref: ref });
+    const octets = Uint8Array.from(atob(j.pdf), c => c.charCodeAt(0));
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([octets], { type: 'application/pdf' })); a.download = j.nom; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000); info('PDF téléchargé.');
+  } catch (e) { info(e.message, true); }
+}
+
+/* ---------- Vendre (marché) ---------- */
+const article = id => D.articles.find(a => a.id === String(id).trim());
+function sauvePanier(change) { if (change || !panier.lot) panier.lot = 'l' + Date.now() + Math.random().toString(36).slice(2, 7); memoire.mettre('wb_panier', panier); }
+function ajouterPanier(id, q, mode) {
+  const a = article(id);
+  if (!a) { info('Aucun article avec le numéro ' + id + '.', true); return false; }
+  const prix = mode === 'offert' ? 0 : nombre(a.prix) || 0;
+  const l = panier.lignes.find(x => x.id === a.id && x.paiement === mode && nombre(x.prix) === prix);
+  if (l) l.quantite += q; else panier.lignes.unshift({ id: a.id, quantite: q, prix: prix, paiement: mode });
+  sauvePanier(true); return a;
+}
+const parNumero = () => D.articles.slice().sort((a, b) => Number(a.id) - Number(b.id));
+function feuillePapier() {
+  const l = parNumero().filter(a => a.disponibilite !== 'ancien');
+  $('#impression').innerHTML = '<h2 style="margin:0 0 4px">Willbwa · Ventes du marché</h2><p style="margin:0 0 8px">Lieu : ______________________ &nbsp; Date : ____________ &nbsp; (une croix par pièce vendue)</p>' +
+    '<table><tr><th>N°</th><th>Article</th><th class="d">Prix</th><th>Liquide</th><th>Virement</th></tr>' +
+    l.map(a => '<tr><td><b>' + esc(a.id) + '</b></td><td>' + esc(a.nom) + '</td><td class="d">' + eur(nombre(a.prix)) + '</td><td class="cases">☐☐☐☐☐</td><td class="cases">☐☐☐☐☐</td></tr>').join('') +
+    '</table><p>Prix spéciaux / remarques :</p>';
+  print();
+}
+function reporterFeuille() {
+  const l = parNumero().filter(a => a.disponibilite !== 'ancien');
+  const b = ouvrirBoite('<h2 style="margin-top:0">Reporter ma feuille</h2><p class="soft">Note le nombre de croix pour chaque article.</p><div class="defile"><table><tr><th>N°</th><th>Article</th><th>Liquide</th><th>Virement</th></tr>' +
+    l.map(a => '<tr data-id="' + esc(a.id) + '"><td><span class="num">' + esc(a.id) + '</span></td><td>' + esc(a.nom) + '</td><td><input class="court" data-m="liquide" type="number" min="0" inputmode="numeric"></td><td><input class="court" data-m="banque" type="number" min="0" inputmode="numeric"></td></tr>').join('') +
+    '</table></div><div class="boutons"><button class="vert" id="ok-report">Ajouter à la liste</button><button data-fermer>Retour</button></div>');
+  b.querySelector('#ok-report').onclick = () => {
+    b.querySelectorAll('tr[data-id]').forEach(tr => tr.querySelectorAll('input').forEach(i => { const q = parseInt(i.value, 10); if (q > 0) ajouterPanier(tr.dataset.id, q, i.dataset.m); }));
+    b.close(); afficher(); info('Vérifie la liste puis enregistre.');
+  };
+}
+
+/* ---------- Fenêtres d'édition ---------- */
+function champ(nom, libelle, valeur, type, choix) {
+  if (type === 'select') return '<label>' + libelle + '<select name="' + nom + '">' + choix.map(c => '<option value="' + esc(c[0]) + '"' + (String(valeur) === c[0] ? ' selected' : '') + '>' + esc(c[1]) + '</option>').join('') + '</select></label>';
+  if (type === 'textarea') return '<label style="grid-column:1/-1">' + libelle + '<textarea name="' + nom + '" rows="3">' + esc(valeur) + '</textarea></label>';
+  return '<label>' + libelle + '<input name="' + nom + '" type="' + (type || 'text') + '" value="' + esc(valeur) + '"></label>';
+}
+function reduire(fichier) {
+  return new Promise((ok, ko) => {
+    const url = URL.createObjectURL(fichier), im = new Image();
+    im.onload = () => { const k = Math.min(1, 1600 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url); ok(c.toDataURL('image/jpeg', .85)); };
+    im.onerror = () => { URL.revokeObjectURL(url); ko(new Error('Une photo est illisible.')); };
+    im.src = url;
+  });
+}
+function editer(titre, champs, champPhotos, liens, envoyer) {
+  const b = ouvrirBoite('<h2 style="margin-top:0">' + titre + '</h2><form><div class="grille">' + champs +
+    '<label style="grid-column:1/-1">Ajouter des photos<input type="file" accept="image/*" multiple></label>' +
+    champ(champPhotos, 'Liens des photos actuelles (efface une ligne pour retirer la photo)', liens, 'textarea') +
+    '</div><div class="boutons"><button class="vert" type="submit">Enregistrer</button><button type="button" data-fermer>Retour</button></div></form>');
+  b.querySelector('form').onsubmit = async e => {
+    e.preventDefault();
+    const f = e.target, fichiers = [...f.querySelector('[type=file]').files];
+    if (fichiers.length > 6) return info('6 photos à la fois maximum.', true);
+    try { envoyer(Object.fromEntries(new FormData(f)), await Promise.all(fichiers.map(reduire))); } catch (err) { info(err.message, true); }
+  };
+}
+// La feuille n’accepte que ces catégories (liste déroulante de l’onglet Catalogue)
+const CATEGORIES = ['Porte-clés', 'Porte-clés sifflet', 'Bougeoir', 'Décapsuleur', 'Décapsuleur avec colorette', 'Bouchon de vin', 'Vase', 'Lampe', 'Pot à crayons', 'Stylo'];
+const categories = () => [...new Set(CATEGORIES.concat(D.articles.map(a => a.categorie).filter(Boolean)))];
+function editerArticle(id) {
+  const a = id ? article(id) : { disponibilite: 'en stock', visible: 'oui', quantite: '1' };
+  const v = k => a[k] || (a[k] === 0 ? 0 : '');
+  editer(id ? 'Article n° ' + esc(id) : 'Nouvel article',
+    champ('nom', 'Nom', v('nom')) + champ('categorie', 'Catégorie', v('categorie'), 'select', [['', '—']].concat(categories().map(c => [c, c]))) + champ('prix', 'Prix (€)', v('prix').toString().replace(/[^\d.,]/g, '')) + champ('quantite', 'Quantité en stock', v('quantite'), 'number') +
+    champ('disponibilite', 'Disponibilité', v('disponibilite'), 'select', [['en stock', 'En stock'], ['sur commande', 'Sur commande'], ['épuisé', 'Épuisé'], ['ancien', 'Ancienne création']]) +
+    champ('visible', 'Visible sur le site', v('visible'), 'select', [['oui', 'Oui'], ['non', 'Non']]) +
+    champ('essence', 'Essence', v('essence')) + champ('dimensions', 'Dimensions', v('dimensions')) + champ('finition', 'Finition', v('finition')) +
+    champ('ordre', 'Mise en avant (1 = accueil)', v('ordre'), 'select', [['', '—'], ['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['5', '5']]) +
+    champ('cout_fabrication', 'Coût de fabrication (€, privé)', v('cout_fabrication')) + champ('description', 'Description', v('description'), 'textarea'),
+    'photo', v('photo').toString().split(/[\s,;]+/).filter(Boolean).join('\n'),
+    (c, photos) => agir('article_sauver', { id: id || '', champs: c, photos: photos }));
+}
+function editerMarche(ref) {
+  const m = D.marches.find(x => x.ref === ref) || { date: aujourdhui(), public: 'oui' };
+  editer(ref ? 'Modifier le marché' : 'Nouveau marché',
+    champ('date', 'Date', m.date, 'date') + champ('date_fin', 'Date de fin (si plusieurs jours)', m.date_fin || '', 'date') + champ('lieu', 'Lieu', m.lieu || '') + champ('horaires', 'Horaires', m.horaires || '') +
+    champ('public', 'Visible sur le site', m.public, 'select', [['oui', 'Oui'], ['non', 'Non']]) + champ('remarque', 'Remarque', m.remarque || '', 'textarea'),
+    'photos', String(m.photos || '').split(/[\s,;]+/).filter(Boolean).join('\n'),
+    (c, photos) => agir('marche_sauver', { ref: ref || '', champs: c, photos: photos }));
+}
+
+/* ---------- Pages ---------- */
+const sur = (texte, action) => { if (confirm(texte)) action(); };
+const PAGES = {
+  commandes(p) {
+    const etats = [['en attente', 'En attente'], ['terminée', 'Terminées'], ['annulée', 'Annulées']];
+    const l = D.commandes.filter(c => c.etat === filtre);
+    p.innerHTML = '<div class="boutons" style="margin:0 0 14px">' + etats.map(e => '<button data-a="filtre" data-r="' + e[0] + '" class="' + (filtre === e[0] ? 'on' : '') + '">' + e[1] + ' (' + D.commandes.filter(c => c.etat === e[0]).length + ')</button>').join('') + '</div>' +
+      (l.length ? l.map(carteCommande).join('') : '<p class="soft">Aucune commande ici.</p>');
+    brancher(p, {
+      filtre: r => { filtre = r; afficher(); }, finir: terminer, pdf: telechargerPdf,
+      annuler: r => sur('Annuler cette commande ? Les pièces retournent en stock et la vente éventuelle est retirée.', () => agir('commande_annuler', { ref: r })),
+      supprimer: r => sur('Supprimer définitivement cette commande ? Les pièces retournent en stock et la vente éventuelle est effacée.', () => agir('commande_supprimer', { ref: r }))
+    });
+  },
+  vendre(p) {
+    const total = panier.lignes.reduce((s, l) => s + l.quantite * (nombre(l.prix) || 0), 0);
+    const lieux = [...new Set(D.marches.map(m => m.lieu).concat(['Maison']))];
+    p.innerHTML = '<p class="soft">Pour les ventes qui ne passent pas par le site : marché, à la maison, cadeau.</p>' +
+      '<div class="carte"><div class="grille"><label>Date<input id="v-date" type="date" value="' + esc(panier.date || aujourdhui()) + '"></label><label>Lieu<input id="v-lieu" list="lieux" value="' + esc(panier.lieu) + '" placeholder="Choisis ou écris"><datalist id="lieux">' + lieux.map(x => '<option value="' + esc(x) + '">').join('') + '</datalist></label></div>' +
+      '<div class="boutons">' + ['liquide', 'banque', 'offert'].map(m => '<button data-a="mode" data-r="' + m + '" class="' + (panier.mode === m ? 'on' : '') + '">' + NOMS_MODE[m] + '</button>').join('') + '</div>' +
+      '<form id="f-num" style="display:flex;gap:8px;margin-top:12px"><input id="numero" inputmode="numeric" placeholder="N° de l’article" aria-label="Numéro de l’article" autocomplete="off"><button class="or" type="submit">Ajouter</button></form><div id="apercu" class="soft"></div></div>' +
+      '<div class="boutons" style="margin:0 0 12px"><button data-a="report">Reporter ma feuille</button><button data-a="imprimer">Imprimer la feuille vierge</button></div>' +
+      (panier.lignes.length ? '<div class="carte defile"><table><tr><th>Article</th><th>Qté</th><th>Prix pièce</th><th>Payé</th><th></th></tr>' + panier.lignes.map((l, i) => {
+        const a = article(l.id);
+        return '<tr data-i="' + i + '"><td><span class="num">' + esc(l.id) + '</span> ' + esc(a ? a.nom : '?') + '</td><td><input class="court" data-c="quantite" type="number" min="1" value="' + l.quantite + '"></td><td><input class="court" data-c="prix" inputmode="decimal" value="' + esc(l.prix) + '"></td><td><select data-c="paiement" style="width:auto">' +
+          ['liquide', 'banque', 'offert'].map(m => '<option value="' + m + '"' + (l.paiement === m ? ' selected' : '') + '>' + NOMS_MODE[m] + '</option>').join('') + '</select></td><td><button class="rouge" data-a="oter" data-r="' + i + '" aria-label="Retirer">✕</button></td></tr>';
+      }).join('') + '</table><p class="somme">Total ' + eur(total) + '</p><div class="boutons"><button class="vert" data-a="valider">Enregistrer ces ventes</button><button data-a="vider">Vider la liste</button></div></div>' : '<p class="soft">La liste est vide.</p>');
+    $('#v-date').onchange = e => { panier.date = e.target.value; sauvePanier(true); };
+    $('#v-lieu').onchange = e => { panier.lieu = e.target.value; sauvePanier(true); };
+    $('#numero').oninput = e => { const a = article(e.target.value); $('#apercu').textContent = a ? a.nom + ' · ' + eur(nombre(a.prix)) : ''; };
+    $('#f-num').onsubmit = e => { e.preventDefault(); const n = $('#numero').value.trim(); if (!n) return; const a = ajouterPanier(n, 1, panier.mode); if (a) { afficher(); info('Ajouté : ' + a.nom); $('#numero').focus(); } };
+    p.querySelectorAll('tr[data-i] [data-c]').forEach(c => { c.onchange = () => {
+      const l = panier.lignes[c.closest('tr').dataset.i], k = c.dataset.c;
+      l[k] = k === 'quantite' ? Math.max(1, parseInt(c.value, 10) || 1) : c.value;
+      if (k === 'paiement') { const a = article(l.id); l.prix = c.value === 'offert' ? 0 : nombre(l.prix) || nombre(a && a.prix) || 0; }
+      sauvePanier(true); afficher();
+    }; });
+    brancher(p, {
+      mode: r => { panier.mode = r; sauvePanier(); afficher(); }, report: reporterFeuille, imprimer: feuillePapier,
+      oter: r => { panier.lignes.splice(Number(r), 1); sauvePanier(true); afficher(); },
+      vider: () => sur('Vider la liste ?', () => { panier.lignes = []; sauvePanier(true); afficher(); }),
+      valider: () => { sauvePanier(); agir('ventes_ajouter', { lot: panier.lot, date: panier.date || aujourdhui(), lieu: panier.lieu,
+        lignes: panier.lignes.map(l => ({ id: l.id, quantite: l.quantite, prix: l.paiement === 'offert' ? 0 : l.prix, paiement: l.paiement })) },
+        () => { panier.lignes = []; panier.date = ''; sauvePanier(true); }); }
+    });
+  },
+  argent(p) {
+    const a = D.argent;
+    const bloc = (t, v) => '<div class="carte" style="margin:0"><div class="soft">' + t + '</div><div class="somme">' + eur(v) + '</div></div>';
+    p.innerHTML = '<div class="grille">' + bloc('Liquide', a.liquide) + bloc('Banque', a.banque) + bloc('Total (liquide + banque)', a.liquide + a.banque) + '</div>' +
+      '<p class="soft">Ventes : ' + eur(a.ventes) + ' · Dépenses : ' + eur(a.depenses) + (a.inconnu ? ' · ' + eur(a.inconnu) + ' de ventes sans portefeuille indiqué' : '') + '</p>' +
+      '<h2>Ajouter une dépense</h2><form id="f-dep" class="carte grille"><label>Description<input name="description" required></label><label>Montant (€)<input name="montant" inputmode="decimal" required></label><label>Payé avec<select name="paiement"><option value="liquide">Liquide</option><option value="banque">Banque</option></select></label><label>Date<input name="date" type="date" value="' + aujourdhui() + '"></label><button class="or" type="submit">Ajouter</button></form>' +
+      '<h2>Déplacer de l’argent</h2><form id="f-tr" class="carte grille"><label>Sens<select name="de"><option value="liquide">Liquide vers banque</option><option value="banque">Banque vers liquide</option></select></label><label>Montant (€)<input name="montant" inputmode="decimal" required></label><label>Date<input name="date" type="date" value="' + aujourdhui() + '"></label><button class="or" type="submit">Déplacer</button></form>' +
+      '<h2>Ventes (' + D.ventes.length + ')</h2><div class="carte defile"><table>' + (D.ventes.map(v => '<tr><td>' + esc(dateFr(v.date)) + '</td><td>' + v.quantite + ' × ' + esc(v.creation) + '<br><span class="soft">' + esc(v.lieu) + '</span></td><td class="d">' + eur(v.quantite * v.prix) + '<br><span class="soft">' + (v.mode ? NOMS_MODE[v.mode] : v.prix ? '?' : 'Offert') + '</span></td><td class="d">' + (v.commande ? '<span class="soft">commande</span>' : '<button class="rouge" data-a="vente" data-r="' + esc(v.ref) + '" aria-label="Supprimer">✕</button>') + '</td></tr>').join('') || '<tr><td>Aucune vente.</td></tr>') + '</table></div>' +
+      '<h2>Dépenses et déplacements</h2><div class="carte defile"><table>' + (D.depenses.map(v => '<tr><td>' + esc(dateFr(v.date)) + '</td><td>' + esc(v.description) + '</td><td class="d">− ' + eur(v.montant) + '<br><span class="soft">' + (NOMS_MODE[v.mode] === 'Virement' ? 'Banque' : v.mode ? 'Liquide' : '?') + '</span></td><td class="d"><button class="rouge" data-a="dep" data-r="' + esc(v.ref) + '" aria-label="Supprimer">✕</button></td></tr>').join('') +
+        D.transferts.map(v => '<tr><td>' + esc(dateFr(v.date)) + '</td><td>' + (v.de === 'liquide' ? 'Liquide vers banque' : 'Banque vers liquide') + '</td><td class="d">' + eur(v.montant) + '</td><td class="d"><button class="rouge" data-a="tr" data-r="' + esc(v.ref) + '" aria-label="Supprimer">✕</button></td></tr>').join('') || '<tr><td>Rien pour le moment.</td></tr>') + '</table></div>';
+    const form = (id, action) => { $(id).onsubmit = e => { e.preventDefault(); agir(action, Object.fromEntries(new FormData(e.target))); }; };
+    form('#f-dep', 'depense_ajouter'); form('#f-tr', 'transfert_ajouter');
+    brancher(p, {
+      vente: r => sur('Supprimer cette vente ?', () => agir('vente_supprimer', { ref: r })),
+      dep: r => sur('Supprimer cette dépense ?', () => agir('depense_supprimer', { ref: r })),
+      tr: r => sur('Supprimer ce déplacement ?', () => agir('transfert_supprimer', { ref: r }))
+    });
+  },
+  articles(p) {
+    p.innerHTML = '<div class="boutons" style="margin:0 0 12px"><button class="or" data-a="nouveau">+ Nouvel article</button></div><input id="cherche" type="search" placeholder="Chercher un nom ou un numéro" aria-label="Chercher" style="margin-bottom:12px"><div id="liste">' +
+      parNumero().map(a => '<div class="carte article" data-t="' + esc((a.id + ' ' + a.nom + ' ' + a.categorie).toLowerCase()) + '">' + vignette(a.photo) + '<div><span class="num">' + esc(a.id) + '</span> <b>' + esc(a.nom) + '</b><br><span class="soft">' + eur(nombre(String(a.prix).replace(/[^\d.,]/g, ''))) + ' · ' + esc(a.disponibilite) + (a.disponibilite === 'en stock' && a.quantite !== '' ? ' : ' + esc(a.quantite) : '') + (a.visible === 'oui' ? '' : ' · masqué') + '</span></div><button data-a="modifier" data-r="' + esc(a.id) + '">Modifier</button></div>').join('') + '</div>';
+    $('#cherche').oninput = e => { const q = e.target.value.toLowerCase().trim(); p.querySelectorAll('[data-t]').forEach(c => { c.hidden = !c.dataset.t.includes(q); }); };
+    brancher(p, { nouveau: () => editerArticle(), modifier: editerArticle });
+  },
+  marches(p) {
+    p.innerHTML = '<div class="boutons" style="margin:0 0 12px"><button class="or" data-a="nouveau">+ Nouveau marché</button></div>' +
+      D.marches.slice().sort((a, b) => a.date < b.date ? 1 : -1).map(m => '<div class="carte"><h3>' + esc(m.lieu) + '</h3><div class="soft">' + esc(dateFr(m.date)) + (m.date_fin && m.date_fin !== m.date ? ' au ' + esc(dateFr(m.date_fin)) : '') + (m.horaires ? ' · ' + esc(m.horaires) : '') + (m.public === 'oui' ? '' : ' · masqué') + '</div>' + (m.remarque ? '<div>' + esc(m.remarque) + '</div>' : '') + '<div class="boutons"><button data-a="modifier" data-r="' + esc(m.ref) + '">Modifier</button><button class="rouge" data-a="supprimer" data-r="' + esc(m.ref) + '">Supprimer</button></div></div>').join('');
+    brancher(p, { nouveau: () => editerMarche(), modifier: editerMarche, supprimer: r => sur('Supprimer ce marché ?', () => agir('marche_supprimer', { ref: r })) });
+  },
+  messages(p) {
+    const noms = { creation: 'Création de départ', projet: 'Projet', usage: 'Usage', modification: 'À modifier', description: 'Description', dimensions: 'Dimensions', bois: 'Bois', budget: 'Budget' };
+    p.innerHTML = '<h2 style="margin-top:0">Demandes de projet</h2>' + (D.projets.map(x => '<div class="carte ' + (x.statut === 'en attente' ? 'attente' : x.statut === 'terminé' ? 'ok' : 'non') + '"><div class="tete"><h3>' + esc(x.prenom) + '</h3><span class="etat">' + esc(x.statut) + '</span></div><div class="soft">' + esc(dateFr(x.date)) + ' · <a href="mailto:' + esc(x.email) + '">' + esc(x.email) + '</a></div>' +
+      Object.keys(noms).filter(k => x[k]).map(k => '<div><b>' + noms[k] + ' :</b> ' + esc(x[k]) + '</div>').join('') + x.photos.split(/\s+/).filter(u => /^https:\/\//.test(u)).map((u, i) => '<a href="' + esc(u) + '" target="_blank" rel="noopener">Photo ' + (i + 1) + '</a> ').join('') +
+      '<div class="boutons">' + ['en attente', 'terminé', 'refusé'].filter(s => s !== x.statut).map(s => '<button data-a="' + s + '" data-r="' + esc(x.ref) + '">' + { 'en attente': 'Remettre en attente', 'terminé': 'Terminé', 'refusé': 'Refusé' }[s] + '</button>').join('') + '<button class="rouge" data-a="sprojet" data-r="' + esc(x.ref) + '">Supprimer</button></div></div>').join('') || '<p class="soft">Aucune demande.</p>') +
+      '<h2>Messages</h2>' + (D.messages.map(m => '<div class="carte"><h3>' + esc(m.nom) + '</h3><div class="soft">' + esc(dateFr(m.date)) + '</div><p style="white-space:pre-wrap">' + esc(m.message) + '</p><div class="boutons"><a class="btn" href="mailto:' + esc(m.email) + '">Répondre</a><button class="rouge" data-a="smessage" data-r="' + esc(m.ref) + '">Supprimer</button></div></div>').join('') || '<p class="soft">Aucun message.</p>');
+    const statut = s => r => agir('projet_statut', { ref: r, statut: s });
+    brancher(p, { 'en attente': statut('en attente'), 'terminé': statut('terminé'), 'refusé': statut('refusé'),
+      sprojet: r => sur('Supprimer cette demande et ses photos ?', () => agir('projet_supprimer', { ref: r })),
+      smessage: r => sur('Supprimer ce message ?', () => agir('message_supprimer', { ref: r })) });
+  },
+  stats(p) {
+    const s = D.stats;
+    p.innerHTML = '<div class="grille">' + [['Pages vues', s.visite], ['Créations regardées', s.article_consulte], ['Ajouts à une sélection', s.ajout_selection], ['Commandes reçues', s.reservation_recue]].map(x => '<div class="carte" style="margin:0"><div class="soft">' + x[0] + '</div><div class="somme">' + x[1] + '</div></div>').join('') + '</div>' +
+      '<h2>Les plus regardées</h2><div class="carte"><table>' + (s.top.map(t => '<tr><td>' + esc(t[0]) + '</td><td class="d">' + t[1] + '</td></tr>').join('') || '<tr><td>Les compteurs démarrent avec cette nouvelle version.</td></tr>') + '</table></div>';
+  }
+};
+
+if (jeton) charger(); else $('#connexion').hidden = false;
+</script>
+</body>
+</html>

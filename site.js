@@ -52,7 +52,7 @@ document.body.insertAdjacentHTML('beforeend', `<footer><p>Par catégorie : <a hr
 <label>Prénom<input name="client" required maxlength="80" autocomplete="given-name"></label>
 <label>E-mail<input name="email" type="email" required maxlength="120" autocomplete="email"></label>
 <label>Téléphone (facultatif)<input name="telephone" type="tel" maxlength="30" autocomplete="tel"></label>
-<label>Comment veux-tu les recevoir ?<select name="remise" id="remise"><option value="marche">Retrait à un marché (paiement sur place)</option><option value="domicile">Retrait chez Willbwa, pas à un marché (paiement sur place)</option><option value="envoi">Envoi par la poste (paiement par virement)</option></select></label>
+<label>Comment veux-tu les recevoir ?<select name="remise" id="remise"><option value="marche">Retrait à un marché (paiement sur place)</option><option value="domicile">Retrait chez moi (paiement sur place)</option><option value="envoi">Envoi par la poste (paiement par virement)</option></select></label>
 <label id="l-marche">Marché<select name="marche" id="sel-marche"></select></label>
 <label id="l-adresse" hidden>Adresse d’envoi<textarea name="adresse" rows="3" maxlength="250"></textarea></label>
 <p class="lead" id="info-envoi" hidden></p>
@@ -279,7 +279,8 @@ async function envoyer(form, corps, msg, apres) {
   try {
     const r = await (await fetch(API, { method: 'POST', body: JSON.stringify(corps) })).json();
     if (!r.ok) throw new Error(r.erreur || 'Erreur');
-    m.className = 'msg ok'; m.textContent = 'Merci, c’est envoyé ! Tu reçois une confirmation par e-mail.';
+    m.className = 'msg ok'; m.textContent = r.emailsOk === false ? 'Ta demande est bien enregistrée, mais l’e-mail de confirmation n’a pas pu partir.'
+      : corps.type === 'contact' ? 'Merci, ton message a bien été envoyé !' : 'Merci, c’est envoyé ! Tu reçois une confirmation par e-mail.';
     apres && apres(); form.reset();
   } catch (e) {
     const mail = data.contact && data.contact.email;

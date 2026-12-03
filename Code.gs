@@ -1,83 +1,115 @@
-/***** WILLBWA : SERVEUR (Sheet + Apps Script) *****/
+/***** WILLBWA : SERVEUR (Sheet + Apps Script). Un seul fichier : il contient tout. *****/
 const FUSEAU = 'Europe/Brussels';
 const SITE_URL = 'https://willbwa.github.io/willbwa/';
+const ADMIN_URL = SITE_URL + 'admin.html';
 const INSTA_URL = 'https://www.instagram.com/artisan_willbwa/';
+const DOSSIER_PHOTOS = 'Photo des articles';
 
+// Colonnes nécessaires dans chaque onglet. Les colonnes qui manquent sont ajoutées à droite :
+// aucune colonne existante n'est déplacée ni renommée.
 const ONGLETS = {
-  Catalogue: ['id', 'nom', 'categorie', 'description', 'prix', 'photo', 'disponibilite', 'visible', 'quantite', 'essence', 'dimensions', 'finition', 'ordre'],
-  Marches: ['date', 'lieu', 'horaires', 'remarque', 'public', 'photos', 'date_fin'],
-  Reservations: ['date_heure', 'client', 'email', 'telephone', 'remise', 'marche', 'adresse', 'articles', 'total', 'statut', 'note', 'ids_qte', 'stock_rendu'],
-  Messages: ['date_heure', 'nom', 'email', 'message'],
-  Projets: ['date_heure', 'type', 'creation', 'prenom', 'email', 'projet', 'usage', 'modification', 'description', 'dimensions', 'bois', 'budget', 'photos', 'statut'],
+  Catalogue: ['id', 'nom', 'categorie', 'description', 'prix', 'photo', 'disponibilite', 'visible', 'quantite', 'essence', 'dimensions', 'finition', 'ordre', 'cout_fabrication'],
+  Marches: ['date', 'lieu', 'horaires', 'remarque', 'public', 'photos', 'date_fin', 'ref'],
+  Reservations: ['date_heure', 'client', 'email', 'telephone', 'remise', 'marche', 'adresse', 'articles', 'total', 'statut', 'note', 'ids_qte', 'stock_rendu', 'ref', 'stock_pris', 'paiement', 'total_paye'],
+  Ventes: ['date', 'creation', 'quantite', 'prix_unitaire', 'lieu', 'mode_paiement', 'note', 'ref', 'id_article', 'ref_commande', 'stock_pris', 'dispo_avant', 'lot'],
+  Depenses: ['date', 'description', 'montant', 'mode_paiement', 'ref'],
+  Mouvements: ['date', 'type', 'montant', 'de', 'vers', 'note', 'ref'],
+  Messages: ['date_heure', 'nom', 'email', 'message', 'ref'],
+  Projets: ['date_heure', 'type', 'creation', 'prenom', 'email', 'projet', 'usage', 'modification', 'description', 'dimensions', 'bois', 'budget', 'photos', 'statut', 'ref'],
   Config: ['cle', 'valeur'],
   Statistiques: ['date_heure', 'semaine', 'evenement', 'page', 'article_id', 'article_nom']
 };
+const LIB = { marche: 'Retrait à un marché', domicile: 'Retrait chez moi', envoi: 'Envoi par la poste' };
 
-// À lancer UNE FOIS : crée les onglets
-function creerStructure() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet(), sautes = [];
-  // Chaque réglage est essayé séparément : si Google en refuse un (ex. colonne d'un « tableau »), on passe au suivant
-  const essai = (nom, fn) => { try { fn(); SpreadsheetApp.flush(); } catch (e) { sautes.push(nom + ' (' + e.message + ')'); } };
-  Object.keys(ONGLETS).forEach(nom => essai('en-têtes de ' + nom, () => {
-    const f = ss.getSheetByName(nom) || ss.insertSheet(nom);
-    f.getRange(1, 1, 1, ONGLETS[nom].length).setValues([ONGLETS[nom]]).setFontWeight('bold').setBackground('#d9ead3');
-    f.setFrozenRows(1);
-  }));
-  // Listes déroulantes : évitent les erreurs de saisie (ex. « oui » attendu)
-  const liste = (nom, col, vals) => essai('liste de choix de ' + nom + ' (colonne ' + col + ')', () =>
-    ss.getSheetByName(nom).getRange(2, col, 500, 1).setDataValidation(
-      SpreadsheetApp.newDataValidation().requireValueInList(vals, true).setAllowInvalid(false).build()));
-  liste('Catalogue', 7, ['en stock', 'sur commande', 'épuisé', 'ancien']);
-  liste('Catalogue', 8, ['oui', 'non']);
-  essai('liste de choix de l’ordre esthétique', () => {
-    const f = ss.getSheetByName('Catalogue'), h = f.getRange(1, 1, 1, f.getLastColumn()).getValues()[0], col = h.indexOf('ordre') + 1;
-    if (col > 0) f.getRange(2, col, 500, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['1','2','3','4','5'], true).setAllowInvalid(false).build());
+/* ================= À LANCER UNE FOIS après avoir collé ce fichier ================= */
+function preparerNouvelleVersion() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (!PropertiesService.getScriptProperties().getProperty('MDP_HASH')) {
+    if (!activerMotDePasse_()) throw new Error('Ajoute d’abord la propriété MOT_DE_PASSE (Paramètres du projet > Propriétés du script).');
+  } else activerMotDePasse_();
+  const props = PropertiesService.getScriptProperties();
+  if (!props.getProperty('SAUVEGARDE_V2')) {                       // une copie de la feuille avant toute modification
+    DriveApp.getFileById(ss.getId()).makeCopy('Sauvegarde Site Willbwa ' + Utilities.formatDate(new Date(), FUSEAU, 'yyyy-MM-dd HH-mm'));
+    props.setProperty('SAUVEGARDE_V2', 'oui');
+  }
+  Object.keys(ONGLETS).forEach(nom => assurerOnglet_(nom));
+  ['Reservations', 'Projets'].forEach(nom => {                     // les anciennes listes déroulantes de statut sont retirées
+    const f = ss.getSheetByName(nom), col = entetes_(f).indexOf('statut') + 1;
+    try { f.getRange(2, col, Math.max(1, f.getMaxRows() - 1), 1).clearDataValidations(); } catch (e) { console.error(e.message); }
   });
-  liste('Marches', 5, ['oui', 'non']);
-  liste('Projets', 14, ['nouvelle', 'en discussion', 'acceptée', 'refusée', 'terminée']);   // colonne statut
-  liste('Reservations', 10, ['nouvelle', 'confirmée', 'payée', 'prête', 'remise ou envoyée', 'annulée']);   // colonne statut
-  essai('largeur de la colonne articles', () => {
-    const res = ss.getSheetByName('Reservations');
-    res.getRange('H:H').setWrap(true); res.setColumnWidth(8, 380);   // texte entier visible
-  });
-  essai('onglet Config', () => {
-    const c = ss.getSheetByName('Config');
-    const deja = lire_('Config').map(r => r.cle);
-    [['email_reception', 'ton.email@exemple.be'], ['frais_envoi', 'Frais d’envoi communiqués par e-mail'],
-     ['iban', 'BE00 0000 0000 0000'], ['titulaire', 'Willbwa'], ['contact_public', 'ton.email@exemple.be'],
-     ['telephone', ''], ['commune', 'Commune d’Andenne'],
-     ['conservation_reservations_mois', 12], ['conservation_messages_mois', 6], ['conservation_projets_mois', 12]
-    ].forEach(d => { if (deja.indexOf(d[0]) < 0) c.appendRow(d); });
-  });
-  essai('feuille vide', () => { const d = ss.getSheetByName('Feuille 1'); if (d && d.getLastRow() === 0) ss.deleteSheet(d); });
-  const msg = sautes.length ? 'Terminé. Réglage(s) ignoré(s) par Google : ' + sautes.join(' ; ') : 'Terminé : tout est en ordre.';
-  Logger.log(msg); ss.toast(msg, 'Structure', 20);
+  ['Reservations', 'Ventes', 'Depenses', 'Mouvements', 'Marches', 'Messages', 'Projets'].forEach(assurerRefs_);
+  corrigerVente2Decembre_();
+  installerDeclencheur();
+  cacheVider_();
+  ss.toast('Terminé. Tu peux maintenant publier la nouvelle version.', 'Willbwa', 20);
+  Logger.log('Terminé.');
 }
 
-/* ---------- Outils ---------- */
-function lire_(nom) {
-  const f = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(nom);
-  const v = f.getDataRange().getValues();
-  const h = v.shift();
-  return v.filter(r => r.some(c => c !== '')).map(r => {
-    const o = {}; h.forEach((k, j) => { o[k] = r[j]; }); return o;
+// La vente du 2 décembre avait été notée « 1 vase en cerisier à 60 € » : on la remplace par le détail de la commande.
+function corrigerVente2Decembre_() {
+  const fausse = lignes_('Ventes').filter(v => !v.o.ref_commande && dateIso_(v.o.date) === '2026-12-02' &&
+    String(v.o.creation).trim() === 'Vase en cerisier' && Number(v.o.quantite) === 1 && Number(v.o.prix_unitaire) === 60);
+  const commande = lignes_('Reservations').filter(r => dateIso_(r.o.date_heure) === '2026-12-02' && String(r.o.ids_qte) === '20:1;25:2' && Number(r.o.total) === 60);
+  if (fausse.length !== 1 || commande.length !== 1) return;
+  const c = commande[0], mode = fausse[0].o.mode_paiement || 'liquide';
+  detail_(c.o).forEach(l => ajouter_('Ventes', { date: fausse[0].o.date, creation: l.nom, quantite: l.q, prix_unitaire: l.prix,
+    lieu: 'Commande du site', mode_paiement: mode, ref: ref_(), id_article: l.id, ref_commande: c.o.ref, stock_pris: 0 }));
+  ecrire_('Reservations', c.n, { statut: 'terminée', paiement: mode, total_paye: 60 });
+  supprimerLigne_('Ventes', fausse[0].n);
+}
+
+/* ================= Outils ================= */
+function feuille_(nom) { return SpreadsheetApp.getActiveSpreadsheet().getSheetByName(nom); }
+function entetes_(f) { return f.getRange(1, 1, 1, Math.max(1, f.getLastColumn())).getValues()[0].map(String); }
+function assurerOnglet_(nom) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const f = ss.getSheetByName(nom) || ss.insertSheet(nom);
+  if (f.getLastRow() === 0) { f.getRange(1, 1, 1, ONGLETS[nom].length).setValues([ONGLETS[nom]]).setFontWeight('bold'); f.setFrozenRows(1); return f; }
+  const h = entetes_(f);
+  ONGLETS[nom].filter(k => h.indexOf(k) < 0).forEach(k => {
+    const col = h.length + 1;
+    if (col > f.getMaxColumns()) f.insertColumnAfter(f.getMaxColumns());
+    f.getRange(1, col).setValue(k).setFontWeight('bold'); h.push(k);
+  });
+  return f;
+}
+// Lignes non vides, avec leur numéro dans la feuille
+function lignes_(nom) {
+  const f = feuille_(nom);
+  if (!f || f.getLastRow() < 2) return [];
+  const v = f.getDataRange().getValues(), h = v.shift();
+  return v.map((r, i) => ({ n: i + 2, r: r })).filter(x => x.r.some(c => c !== '')).map(x => {
+    const o = {}; h.forEach((k, j) => { o[k] = x.r[j]; }); return { n: x.n, o: o };
   });
 }
+function lire_(nom) { return lignes_(nom).map(x => x.o); }
 function ajouter_(nom, obj) {
-  const f = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(nom);
-  const h = f.getRange(1, 1, 1, f.getLastColumn()).getValues()[0];
-  f.appendRow(h.map(k => obj[k] === undefined ? '' : obj[k]));
+  const f = feuille_(nom) && entetes_(feuille_(nom)).some(Boolean) ? feuille_(nom) : assurerOnglet_(nom);
+  f.appendRow(entetes_(f).map(k => obj[k] === undefined ? '' : obj[k]));
+}
+function ecrire_(nom, ligne, champs) {
+  const f = feuille_(nom), h = entetes_(f);
+  Object.keys(champs).forEach(k => {
+    const i = h.indexOf(k);
+    if (i < 0) throw new Error('Colonne « ' + k + ' » absente de l’onglet ' + nom + '.');
+    f.getRange(ligne, i + 1).setValue(champs[k]);
+  });
+}
+function supprimerLigne_(nom, ligne) { feuille_(nom).deleteRow(ligne); }
+function ref_() { return 'r' + Utilities.getUuid().replace(/-/g, '').slice(0, 12); }
+function assurerRefs_(nom) { lignes_(nom).forEach(x => { if (!x.o.ref) ecrire_(nom, x.n, { ref: ref_() }); }); }
+function trouver_(nom, ref) {
+  const x = lignes_(nom).filter(l => ref && String(l.o.ref) === String(ref))[0];
+  if (!x) throw new Error('Élément introuvable : actualise la page.');
+  return x;
 }
 function net_(t, max) {
   t = String(t == null ? '' : t).trim().slice(0, max || 100);
   return t.replace(/^[=+\-@]+/, '').trim(); // empêche les formules dans le Sheet
 }
-function config_() {
-  const c = {}; lire_('Config').forEach(r => { c[r.cle] = r.valeur; }); return c;
-}
-function json_(o) {
-  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
-}
+function texte_(t) { return t ? "'" + t : ''; }   // force le Sheet à garder du texte
+function config_() { const c = {}; lire_('Config').forEach(r => { c[r.cle] = r.valeur; }); return c; }
+function json_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 const MOIS_FR = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 // Lit une vraie date, ou un texte comme « 11/12/2026 » ou « Vendredi 11 décembre 2026 ». Renvoie '' si illisible.
 function dateIso_(v) {
@@ -94,41 +126,27 @@ function dateIso_(v) {
 }
 function dateTxt_(d) { return dateIso_(d); }
 
-/* ---------- Lecture publique : uniquement catalogue, marchés, infos de contact ---------- */
+
+/* ================= Lecture publique : uniquement catalogue, marchés, infos de contact ================= */
 const oui_ = v => String(v).trim().toLowerCase() === 'oui';
+const bas_ = v => String(v == null ? '' : v).trim().toLowerCase();
+function etatCommande_(s) { s = bas_(s); return s.indexOf('annul') === 0 ? 'annulée' : s.indexOf('termin') === 0 || s.indexOf('remise') === 0 ? 'terminée' : 'en attente'; }
 
 // Stock d'un article : null = illimité (sur commande, ou colonne quantite vide)
 function reste_(p) {
-  const d = String(p.disponibilite).trim().toLowerCase();
-  if (d !== 'en stock' || p.quantite === '' || p.quantite == null || isNaN(Number(p.quantite))) return null;
-  return Math.max(0, Number(p.quantite));
+  if (bas_(p.disponibilite) !== 'en stock' || p.quantite === '' || p.quantite == null) return null;
+  const q = Number(p.quantite);
+  return isNaN(q) ? 0 : Math.max(0, q);
 }
-function retirerStock_(id, q) {
-  const f = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Catalogue');
-  const v = f.getDataRange().getValues(), h = v[0];
-  const ci = h.indexOf('id'), cq = h.indexOf('quantite');
-  if (cq < 0) return;
-  for (let i = 1; i < v.length; i++) {
-    if (String(v[i][ci]) === String(id)) {
-      if (v[i][cq] !== '' && !isNaN(Number(v[i][cq]))) f.getRange(i + 1, cq + 1).setValue(Math.max(0, Number(v[i][cq]) - q));
-      return;
-    }
-  }
-}
-
-// Pièces réservées par des clients mais pas encore remises (statut ni « annulée » ni « remise ou envoyée »)
+// Pièces réservées par des clients et pas encore remises
 function reservesActives_() {
   const out = {};
-  try {
-    lire_('Reservations').forEach(r => {
-      const st = String(r.statut).trim().toLowerCase();
-      if (!r.ids_qte || st.indexOf('annul') === 0 || st.indexOf('remise') === 0) return;
-      String(r.ids_qte).split(';').forEach(p => { const a = p.split(':'); out[a[0]] = (out[a[0]] || 0) + (Number(a[1]) || 0); });
-    });
-  } catch (e) {}
+  lire_('Reservations').forEach(r => {
+    if (!r.ids_qte || etatCommande_(r.statut) !== 'en attente') return;
+    paires_(r.ids_qte).forEach(p => { out[p.id] = (out[p.id] || 0) + p.q; });
+  });
   return out;
 }
-
 function donneesPubliques_() {
   const cfg = config_();
   const reserves = reservesActives_();
@@ -188,157 +206,138 @@ function doGet() {
   return ContentService.createTextOutput(txt).setMimeType(ContentService.MimeType.JSON);
 }
 // Modification à la main dans le Sheet : le site se met à jour tout de suite.
-// Si tu mets statut = « annulée » dans Reservations, les pièces sont remises dans le Catalogue (une seule fois).
-function onEdit(e) {
-  try { cacheVider_(); } catch (err) {}
-  try {
-    const f = e && e.range && e.range.getSheet();
-    if (!f || f.getName() !== 'Reservations' || e.range.getRow() < 2) return;
-    const h = f.getRange(1, 1, 1, f.getLastColumn()).getValues()[0];
-    if (e.range.getColumn() === h.indexOf('statut') + 1) rendreStockSiAnnulee_(f, e.range.getRow(), h);
-  } catch (err) {}
-}
-function rendreStockSiAnnulee_(f, ligne, h) {
-  const colonne = nom => { let i = h.indexOf(nom); if (i < 0) { i = h.length; f.getRange(1, i + 1).setValue(nom); h.push(nom); } return i; };   // crée la colonne si elle manque
-  const si = h.indexOf('statut');
-  if (si < 0 || String(f.getRange(ligne, si + 1).getValue()).toLowerCase().indexOf('annul') !== 0) return;
-  const ci = colonne('ids_qte'), cr = colonne('stock_rendu');
-  if (f.getRange(ligne, cr + 1).getValue() === 'oui') return;                       // déjà remis : pas de double
-  const cat = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Catalogue');
-  const d = cat.getDataRange().getValues(), idI = d[0].indexOf('id'), nomI = d[0].indexOf('nom'), qI = d[0].indexOf('quantite');
-  if (qI < 0) return;
-  const ajout = {}; let ok = true, n = 0;
-  const poser = (i, q) => { if (i > 0) { ajout[i] = (ajout[i] || 0) + q; n++; } else ok = false; };
-  const ids = String(f.getRange(ligne, ci + 1).getValue() || '');
-  if (ids) {                                                                        // réservations récentes : « id:quantité;id:quantité »
-    ids.split(';').forEach(p => { const a = p.split(':'); poser(d.findIndex((r, k) => k > 0 && String(r[idI]) === a[0]), Number(a[1])); });
-  } else {                                                                          // anciennes réservations (tests) : on relit le texte de la colonne articles
-    String(f.getRange(ligne, h.indexOf('articles') + 1).getValue() || '').split('\n').forEach(t => {
-      const m = t.match(/^\s*(\d+)\s×\s(.+?)\s\(\d+[.,]\d{2}\s€\)/);
-      if (m) poser(d.findIndex((r, k) => k > 0 && String(r[nomI]).trim() === m[2].trim()), Number(m[1]));
-    });
-  }
-  Object.keys(ajout).forEach(i => {
-    const cur = d[i][qI];
-    if (cur !== '' && !isNaN(Number(cur))) cat.getRange(Number(i) + 1, qI + 1).setValue(Number(cur) + ajout[i]);
-  });
-  f.getRange(ligne, cr + 1).setValue(ok && n ? 'oui' : 'à vérifier à la main');
-  cacheVider_();
-}
-// À lancer à la main si besoin : traite toutes les réservations « annulée » dont les pièces n'ont pas encore été remises
-function rendreStockDesAnnulees() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet(), f = ss.getSheetByName('Reservations');
-  const h = f.getRange(1, 1, 1, f.getLastColumn()).getValues()[0];
-  for (let r = 2; r <= f.getLastRow(); r++) rendreStockSiAnnulee_(f, r, h);
-  ss.toast('Terminé : regarde la colonne stock_rendu et le Catalogue.', 'Réservations', 10);
-}
-function rechaufferCache() { cacheVider_(); doGet(); }      // lancé toutes les 5 minutes : le serveur reste « chaud » et rapide
-function installerDeclencheur() {                           // À LANCER UNE SEULE FOIS (et après chaque mise à jour de ce fichier si on te le demande)
+function onEdit() { try { cacheVider_(); } catch (e) {} }
+function rechaufferCache() { cacheVider_(); doGet(); }      // lancé toutes les 5 minutes : le serveur reste rapide
+function installerDeclencheur() {
   ScriptApp.getProjectTriggers().forEach(t => { if (['rechaufferCache', 'nettoyerDonnees'].indexOf(t.getHandlerFunction()) >= 0) ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('rechaufferCache').timeBased().everyMinutes(5).create();
   ScriptApp.newTrigger('nettoyerDonnees').timeBased().everyDays(1).atHour(3).create();
 }
 
-/* ---------- Écriture : réservation et contact ---------- */
+/* ================= Réception des envois du site ================= */
 function doPost(e) {
   try {
     const d = JSON.parse(e.postData.contents);
     if (d.piege) return json_({ ok: true });                       // robot : on fait semblant
+    if (String(d.type).indexOf('admin_') === 0) return json_(admin_(d));
     if (d.type === 'statistique') return json_(statistique_(d));
+    if (['contact', 'projet', 'reservation'].indexOf(d.type) < 0) throw new Error('Demande inconnue.');
     const email = net_(d.email, 120).toLowerCase();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error('Adresse e-mail invalide.');
-    const cache = CacheService.getScriptCache();
-    const cle = 'rl_' + email;
-    if (cache.get(cle)) throw new Error('Une demande vient d’être envoyée. Réessaie dans quelques minutes.');
-    cache.put(cle, '1', 120);
-    const verrou = LockService.getScriptLock(); verrou.waitLock(15000);
+    const verrou = LockService.getScriptLock(); verrou.waitLock(20000);
     try {
-      return json_(d.type === 'contact' ? contact_(d, email) : d.type === 'projet' ? projet_(d, email) : reservation_(d, email));
+      const cache = CacheService.getScriptCache(), cle = 'rl_' + email;
+      if (cache.get(cle)) throw new Error('Une demande vient d’être envoyée. Réessaie dans quelques minutes.');
+      const rep = d.type === 'contact' ? contact_(d, email) : d.type === 'projet' ? projet_(d, email) : reservation_(d, email);
+      cache.put(cle, '1', 120);
+      return json_(rep);
     } finally { verrou.releaseLock(); }
   } catch (err) {
     return json_({ ok: false, erreur: err.message });
   }
 }
+// Un problème d'e-mail ne doit pas faire croire au client que sa demande est perdue
+function envoyerMail_(options) {
+  try { MailApp.sendEmail(options); return true; }
+  catch (err) { console.error('E-mail non envoyé : ' + err.message); return false; }
+}
 
 // Statistiques anonymes : aucun nom, e-mail, adresse, cookie ou identifiant visiteur n'est enregistré.
 function statistique_(d) {
-  // Le suivi ne doit jamais bloquer une réservation si l'onglet n'est pas encore créé.
-  if (!SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Statistiques')) return { ok: true };
   const evenements = ['visite', 'article_consulte', 'ajout_selection', 'reservation_recue', 'article_reserve'];
-  const pagesAutorisees = ['home', 'creations', 'categorie', 'anciennes', 'projet', 'marches', 'contact', 'infos'];
+  const pages = ['home', 'creations', 'categorie', 'anciennes', 'projet', 'marches', 'contact', 'infos'];
   const evenement = String(d.evenement || '');
   if (evenements.indexOf(evenement) < 0) return { ok: true };
-  const page = String(d.page || '').slice(0, 30);
   const id = ['article_consulte', 'ajout_selection', 'article_reserve'].indexOf(evenement) >= 0 ? net_(d.article_id, 60) : '';
-  const nom = id ? net_(d.article_nom, 120) : '';
   const date = new Date();
-  const semaine = Utilities.formatDate(date, FUSEAU, "YYYY-'S'ww");
-  ajouter_('Statistiques', { date_heure: date, semaine: semaine, evenement: evenement,
-    page: pagesAutorisees.indexOf(page) >= 0 ? page : 'autre', article_id: id, article_nom: nom });
+  ajouter_('Statistiques', { date_heure: date, semaine: Utilities.formatDate(date, FUSEAU, "YYYY-'S'ww"), evenement: evenement,
+    page: pages.indexOf(d.page) >= 0 ? d.page : 'autre', article_id: id, article_nom: id ? net_(d.article_nom, 120) : '' });
   return { ok: true };
 }
 
 function contact_(d, email) {
   const nom = net_(d.nom, 80), msg = net_(d.message, 1500);
   if (!nom || !msg) throw new Error('Nom et message obligatoires.');
-  ajouter_('Messages', { date_heure: new Date(), nom: nom, email: email, message: msg });
-  MailApp.sendEmail({ to: config_().email_reception, replyTo: email,
-    subject: 'Willbwa : message de ' + nom, body: msg + '\n\n' + email });
-  return { ok: true };
+  ajouter_('Messages', { date_heure: new Date(), nom: nom, email: email, message: msg, ref: ref_() });
+  const ok = envoyerMail_({ to: config_().email_reception, replyTo: email, subject: 'Willbwa : message de ' + nom, body: msg + '\n\n' + email });
+  return { ok: true, emailsOk: ok };
+}
+
+/* ================= Commandes ================= */
+function paires_(t) {   // « 20:1;25:2 »
+  return String(t || '').split(';').map(p => { const a = p.split(':'); return { id: a[0], q: Number(a[1]) || 0 }; }).filter(p => p.id && p.q > 0);
+}
+// Détail d'une commande enregistrée : quantité, nom, prix à la pièce et précision
+function detail_(r) {
+  const ids = paires_(r.ids_qte);
+  return String(r.articles || '').split('\n').map(t => t.match(/^\s*(\d+)\s×\s(.+?)\s\((\d+(?:[.,]\d+)?)\s€\)(?:\s—\sprécision\s:\s(.*))?/)).filter(Boolean)
+    .map((m, i) => ({ id: ids[i] ? ids[i].id : '', q: Number(m[1]), nom: m[2], prix: Math.round(Number(m[3].replace(',', '.')) / Number(m[1]) * 100) / 100, com: m[4] || '' }));
+}
+// Retire des pièces du stock. Renvoie ce qui a réellement été retiré (pour pouvoir le remettre).
+function prendreStock_(id, q) {
+  const a = lignes_('Catalogue').filter(x => String(x.o.id) === String(id))[0];
+  if (!a) return 0;
+  if (bas_(a.o.disponibilite) !== 'en stock' || a.o.quantite === '' || isNaN(Number(a.o.quantite))) return 0;
+  const pris = Math.min(q, Math.max(0, Number(a.o.quantite)));
+  if (pris) ecrire_('Catalogue', a.n, { quantite: Number(a.o.quantite) - pris });
+  return pris;
+}
+function rendreStock_(id, q, dispoAvant) {
+  const a = lignes_('Catalogue').filter(x => String(x.o.id) === String(id))[0];
+  if (!a) return;
+  const champs = {};
+  if (q && a.o.quantite !== '' && !isNaN(Number(a.o.quantite))) champs.quantite = Number(a.o.quantite) + q;
+  if (dispoAvant) champs.disponibilite = dispoAvant;
+  if (Object.keys(champs).length) ecrire_('Catalogue', a.n, champs);
 }
 
 function reservation_(d, email) {
   const cfg = config_();
-  const client = net_(d.client, 80);
+  const client = net_(d.client, 80), tel = net_(d.telephone, 30), note = net_(d.note, 500);
   const remise = ['marche', 'domicile', 'envoi'].indexOf(d.remise) >= 0 ? d.remise : '';
   if (!client || !remise) throw new Error('Prénom et mode de remise obligatoires.');
   const cat = {}; lire_('Catalogue').filter(r => oui_(r.visible)).forEach(r => { cat[String(r.id)] = r; });
-  const lignes = (d.articles || []).slice(0, 40).map(a => {
-    const p = cat[String(a.id)]; const q = Number(a.quantite);
-    if (!p || ['ancien', 'épuisé'].indexOf(String(p.disponibilite).trim().toLowerCase()) >= 0 || !Number.isInteger(q) || q < 1 || q > 99) throw new Error('Article invalide dans la sélection.');
-    const reste = reste_(p);
-    if (reste !== null && q > reste) throw new Error(reste === 0 ? '« ' + p.nom + ' » n’est plus disponible.' : 'Il ne reste que ' + reste + ' × « ' + p.nom + ' ».');
-    return { id: String(p.id), nom: p.nom, q: q, prix: Number(p.prix) || 0, com: net_(a.commentaire, 200) };
+  const demandes = {};
+  (d.articles || []).slice(0, 40).forEach(a => {
+    const id = String(a.id), q = Number(a.quantite);
+    if (!cat[id] || ['ancien', 'épuisé'].indexOf(bas_(cat[id].disponibilite)) >= 0 || !Number.isInteger(q) || q < 1 || q > 99) throw new Error('Article invalide dans la sélection.');
+    if (!demandes[id]) demandes[id] = { q: 0, com: net_(a.commentaire, 200).replace(/\s+/g, ' ') };
+    demandes[id].q += q;
   });
-  if (!lignes.length) throw new Error('Ta sélection est vide.');       // le prix vient du Sheet, jamais du navigateur
-  const total = lignes.reduce((s, l) => s + l.q * l.prix, 0);
-  const txt = lignes.map(l => l.q + ' × ' + l.nom + ' (' + (l.q * l.prix).toFixed(2) + ' €)' + (l.com ? ' — précision : ' + l.com : '')).join('\n');
-  const marche = remise === 'marche' ? net_(d.marche, 120) : '', adresse = remise === 'envoi' ? net_(d.adresse, 250) : '';   // on ne garde que ce qui concerne le mode choisi
-  const LIB = { marche: 'Retrait à un marché', domicile: 'Retrait chez Willbwa (pas à un marché)', envoi: 'Envoi par la poste' };
+  const lignes = Object.keys(demandes).map(id => {
+    const p = cat[id], q = demandes[id].q, reste = reste_(p);
+    if (reste !== null && q > reste) throw new Error(reste === 0 ? '« ' + p.nom + ' » n’est plus disponible.' : 'Il ne reste que ' + reste + ' × « ' + p.nom + ' ».');
+    return { id: id, nom: p.nom, q: q, prix: Number(p.prix) || 0, com: demandes[id].com };   // le prix vient du Sheet, jamais du navigateur
+  });
+  if (!lignes.length) throw new Error('Ta sélection est vide.');
+  const marche = remise === 'marche' ? net_(d.marche, 120) : '', adresse = remise === 'envoi' ? net_(d.adresse, 250) : '';
   if (remise === 'marche' && !marche) throw new Error('Choisis un marché.');
   if (remise === 'envoi' && !adresse) throw new Error('Indique ton adresse pour l’envoi.');
-  ajouter_('Reservations', { date_heure: new Date(), client: client, email: email,
-    telephone: net_(d.telephone, 30), remise: LIB[remise], marche: marche, adresse: adresse,
-    articles: txt, total: total, statut: 'nouvelle', note: net_(d.note, 500),
-    ids_qte: lignes.map(l => l.id + ':' + l.q).join(';'), stock_rendu: '' });
+  const total = lignes.reduce((s, l) => s + l.q * l.prix, 0);
+  const txt = lignes.map(l => l.q + ' × ' + l.nom + ' (' + (l.q * l.prix).toFixed(2) + ' €)' + (l.com ? ' — précision : ' + l.com : '')).join('\n');
+  const ref = ref_();
+  assurerOnglet_('Reservations');
+  ajouter_('Reservations', { date_heure: new Date(), client: client, email: email, telephone: texte_(tel), remise: LIB[remise], marche: marche, adresse: adresse,
+    articles: txt, total: total, statut: 'en attente', note: note, ids_qte: lignes.map(l => l.id + ':' + l.q + ';').join(''), ref: ref, stock_pris: '-' });
+  const pris = lignes.map(l => ({ id: l.id, q: prendreStock_(l.id, l.q) })).filter(p => p.q);   // les pièces sont mises de côté
+  if (pris.length) ecrire_('Reservations', trouver_('Reservations', ref).n, { stock_pris: pris.map(p => p.id + ':' + p.q + ';').join('') });
   try {
     statistique_({ evenement: 'reservation_recue', page: 'reservation' });
     lignes.forEach(l => statistique_({ evenement: 'article_reserve', page: 'reservation', article_id: l.id, article_nom: l.nom }));
   } catch (err) { console.error('Statistiques non enregistrées : ' + err.message); }
-  lignes.forEach(l => retirerStock_(l.id, l.q));   // la pièce est mise de côté pour ce client
   cacheVider_();
   const resume = txt + '\nTotal articles : ' + total.toFixed(2) + ' €';
   let pdf = null;
-  try { pdf = reservationPdf_({ client: client, email: email, tel: net_(d.telephone, 30), remise: LIB[remise], marche: marche, adresse: adresse, lignes: lignes, note: net_(d.note, 500) }); } catch (err) { console.error(err); }
-  const mail = { to: cfg.email_reception, replyTo: email,
-    subject: 'Willbwa : nouvelle réservation de ' + client,
-    body: resume + '\n\n' + LIB[remise] + (marche ? ' : ' + marche : '') +
-      (adresse ? '\nAdresse : ' + adresse : '') + '\nE-mail : ' + email + (net_(d.telephone, 30) ? '\nTéléphone : ' + net_(d.telephone, 30) : '') +
-      (net_(d.note, 500) ? '\nMessage : ' + net_(d.note, 500) : '') + '\n\nLe PDF joint est à imprimer.' };
+  try { pdf = reservationPdf_({ client: client, email: email, tel: tel, remise: LIB[remise], marche: marche, adresse: adresse, lignes: lignes, note: note }); } catch (err) { console.error(err); }
+  const mail = { to: cfg.email_reception, replyTo: email, subject: 'Willbwa : nouvelle commande de ' + client,
+    body: resume + '\n\n' + LIB[remise] + (marche ? ' : ' + marche : '') + (adresse ? '\nAdresse : ' + adresse : '') + '\nE-mail : ' + email +
+      (tel ? '\nTéléphone : ' + tel : '') + (note ? '\nMessage : ' + note : '') + '\n\nLe PDF joint est à imprimer.\nTon espace privé : ' + ADMIN_URL };
   if (pdf) mail.attachments = [pdf];
-  MailApp.sendEmail(mail);
-  MailApp.sendEmail({ to: email, replyTo: cfg.email_reception, name: 'Willbwa',
-    subject: 'Willbwa : ta demande de réservation',
-    body: 'Bonjour ' + client + ',\n\nMerci ! Voici ta demande :\n' + resume +
-      '\n\nCe n’est pas encore une commande : je te réponds rapidement pour la confirmer.\n\nWillbwa · ' + SITE_URL,
-    htmlBody: mailClientHtml_(cfg, client, lignes, remise, marche, adresse, net_(d.note, 500)) });
-  return { ok: true };
-}
-
-// Test : envoie une réservation fictive (supprime ensuite la ligne dans Reservations)
-function testerReservation() {
-  const c = lire_('Catalogue')[0];
-  Logger.log(reservation_({ client: 'Test', remise: 'domicile', articles: [{ id: c.id, quantite: 1 }] }, 'ton.email@exemple.be'));
+  const ok1 = envoyerMail_(mail);
+  const ok2 = envoyerMail_({ to: email, replyTo: cfg.email_reception, name: 'Willbwa', subject: 'Willbwa : ta demande de réservation',
+    body: 'Bonjour ' + client + ',\n\nMerci ! Voici ta demande :\n' + resume + '\n\nCe n’est pas encore une commande : je te réponds rapidement pour la confirmer.\n\nWillbwa · ' + SITE_URL,
+    htmlBody: mailClientHtml_(cfg, client, lignes, remise, marche, adresse, note) });
+  return { ok: true, emailsOk: ok1 && ok2 };
 }
 
 /* ---------- Joli e-mail de confirmation pour le client ---------- */
@@ -375,27 +374,32 @@ function mailClientHtml_(cfg, client, lignes, remise, marche, adresse, note) {
     '</table><p style="' + F + 'text-align:center;font-size:12px;color:#6f5a45;margin:14px 0 0">Tu reçois ce message parce que tu as fait une demande de réservation sur ' + SITE_URL.replace('https://', '') + '</p></div>';
 }
 
-/* ---------- PDF de la réservation, à imprimer (joint au mail que tu reçois) ---------- */
+/* ================= PDF de la commande, à imprimer ================= */
 function reservationPdf_(r) {
   const e = escH_, eur = x => x.toFixed(2).replace('.', ',') + ' €';
-  const td = (t, al, st) => '<td style="padding:7px 8px;border-bottom:1px solid #e0cfb4;font-size:13px;text-align:' + (al || 'left') + ';' + (st || '') + '">' + t + '</td>';
-  const th = (t, al) => '<th style="padding:7px 8px;background:#6B3D1C;color:#fff;font-size:12px;text-align:' + (al || 'left') + '">' + t + '</th>';
-  const total = r.lignes.reduce((s, l) => s + l.q * l.prix, 0);
-  const lig = r.lignes.map(l => '<tr>' + td(l.q, 'right') + td('<b>' + e(l.nom) + '</b>' + (l.com ? '<br><span style="color:#B3401F">Précision : ' + e(l.com) + '</span>' : '')) + td(eur(l.prix), 'right') + td(eur(l.q * l.prix), 'right') + '</tr>').join('');
-  const info = (a, b) => b ? '<tr><td style="padding:3px 14px 3px 0;font-size:13px;color:#6F5A45">' + a + '</td><td style="padding:3px 0;font-size:13px"><b>' + e(b) + '</b></td></tr>' : '';
-  const coche = t => '<tr><td style="width:16px;height:16px;border:1.5px solid #333"></td><td style="padding:0 0 0 10px;font-size:13px">' + t + '</td></tr><tr><td colspan="2" style="height:10px"></td></tr>';
-  const html = '<body style="font-family:Arial,sans-serif;color:#3A2616;margin:28px">' +
-    '<h1 style="font-size:24px;margin:0;color:#6B3D1C">Willbwa · Réservation</h1>' +
-    '<p style="margin:4px 0 20px;font-size:12px;color:#6F5A45">Reçue le ' + Utilities.formatDate(new Date(), FUSEAU, 'dd/MM/yyyy à HH:mm') + '</p>' +
-    '<table style="border-collapse:collapse;margin-bottom:18px">' + info('Client', r.client) + info('E-mail', r.email) + info('Téléphone', r.tel) +
-    info('Remise', r.remise) + info('Marché', r.marche) + info('Adresse d’envoi', r.adresse) + info('Message', r.note) + '</table>' +
-    '<table style="width:100%;border-collapse:collapse"><tr>' + th('Qté', 'right') + th('Article') + th('Prix', 'right') + th('Total', 'right') + '</tr>' + lig +
-    '<tr>' + td('', '') + td('<b>Total des articles</b>') + td('') + td('<b>' + eur(total) + '</b>', 'right') + '</tr></table>' +
-    '<h3 style="font-size:15px;margin:26px 0 10px">À faire</h3><table style="border-collapse:collapse">' +
-    coche('Réservation confirmée au client par e-mail') + coche('Paiement reçu (sur place ou virement)') + coche('Remis au client ou envoyé') +
-    coche('Vente notée dans SWA : Vendre, lieu « Réservation du site »') + '</table></body>';
-  return Utilities.newBlob(html, 'text/html', 'reservation.html').getAs('application/pdf')
-    .setName(('Reservation ' + r.client + ' ' + Utilities.formatDate(new Date(), FUSEAU, 'yyyy-MM-dd')).replace(/[\\\/:*?"<>|]/g, '-') + '.pdf');
+  const total = r.lignes.reduce((s, l) => s + l.q * l.prix, 0), qte = r.lignes.reduce((s, l) => s + l.q, 0);
+  const bord = 'border:1px solid #bba888;';
+  const th = (t, al, w) => '<th style="' + bord + 'padding:8px;background:#efe3cf;font-size:12px;text-align:' + (al || 'left') + ';width:' + (w || 'auto') + '">' + t + '</th>';
+  const td = (t, al, st) => '<td style="' + bord + 'padding:10px 8px;font-size:14px;vertical-align:top;text-align:' + (al || 'left') + ';' + (st || '') + '">' + t + '</td>';
+  const lig = r.lignes.map(l => '<tr>' + td('&#9744;', 'center', 'font-size:20px;') + td('<b>' + e(l.id) + '</b>', 'center') +
+    td('<b>' + e(l.nom) + '</b>' + (l.com ? '<br><span style="font-size:13px">Précision : <b>' + e(l.com) + '</b></span>' : '')) +
+    td('<b>' + l.q + '</b>', 'center') + td(eur(l.prix), 'right') + td(eur(l.q * l.prix), 'right') + '</tr>').join('');
+  const info = (a, b) => b ? '<tr><td style="padding:3px 12px 3px 0;font-size:13px;color:#6F5A45;vertical-align:top;white-space:nowrap">' + a + '</td><td style="padding:3px 0;font-size:14px"><b>' + e(b) + '</b></td></tr>' : '';
+  const titre = t => '<div style="font-size:12px;font-weight:bold;text-transform:uppercase;color:#6B3D1C;border-bottom:2px solid #6B3D1C;padding-bottom:4px;margin:22px 0 8px">' + t + '</div>';
+  const case_ = t => '<span style="font-size:18px">&#9744;</span> ' + t + '&nbsp;&nbsp;&nbsp;&nbsp; ';
+  const html = '<body style="font-family:Arial,sans-serif;color:#24180d;margin:24px">' +
+    '<table style="width:100%;border-collapse:collapse"><tr><td style="font-size:30px;font-weight:bold;color:#6B3D1C">Willbwa</td>' +
+    '<td style="text-align:right;font-size:13px">Commande reçue le<br><b>' + Utilities.formatDate(r.date || new Date(), FUSEAU, 'dd/MM/yyyy à HH:mm') + '</b></td></tr></table>' +
+    titre('Client') + '<table style="border-collapse:collapse">' + info('Nom', r.client) + info('Téléphone', r.tel) + info('E-mail', r.email) + '</table>' +
+    titre('Remise') + '<div style="font-size:18px;font-weight:bold">' + e(r.remise) + '</div><table style="border-collapse:collapse">' + info('Marché', r.marche) + info('Adresse d’envoi', r.adresse) + '</table>' +
+    (r.note ? titre('Message du client') + '<div style="font-size:14px;' + bord + 'padding:10px">' + e(r.note) + '</div>' : '') +
+    titre('Articles à préparer (' + qte + ')') +
+    '<table style="width:100%;border-collapse:collapse"><tr>' + th('Prêt', 'center', '36px') + th('N°', 'center', '36px') + th('Article') + th('Qté', 'center', '36px') + th('Prix', 'right', '70px') + th('Total', 'right', '80px') + '</tr>' + lig + '</table>' +
+    '<div style="text-align:right;font-size:20px;font-weight:bold;margin-top:12px">Total : ' + eur(total) + '</div>' +
+    titre('Suivi') + '<div style="font-size:14px;line-height:2.4">' + case_('Client contacté') + case_('Remis ou envoyé') + '<br>Payé : ' + case_('Liquide') + case_('Virement') + '<br>Remarques :</div>' +
+    '<div style="border-bottom:1px solid #bba888;height:28px"></div><div style="border-bottom:1px solid #bba888;height:28px"></div></body>';
+  return Utilities.newBlob(html, 'text/html', 'commande.html').getAs('application/pdf')
+    .setName(('Commande ' + r.client + ' ' + Utilities.formatDate(r.date || new Date(), FUSEAU, 'yyyy-MM-dd')).replace(/[\\\/:*?"<>|]/g, '-') + '.pdf');
 }
 
 /* ---------- Cadre commun des jolis e-mails ---------- */
@@ -447,25 +451,25 @@ function projet_(d, email) {
     ['Dimensions', t('dimensions')], ['Bois souhaité', t('bois')], ['Budget approximatif', t('budget')], ['Photos', blobs.length ? blobs.length + ' (jointes à ce mail)' : '']].filter(x => x[1]);
   ajouter_('Projets', { date_heure: new Date(), type: creation ? 'Personnalisé' : 'Projet à imaginer', creation: creation ? t('creation') : '', prenom: prenom, email: email,
     projet: t('projet'), usage: t('usage'), modification: t('modification'), description: t('description'), dimensions: t('dimensions'),
-    bois: t('bois'), budget: t('budget'), photos: liens.join('\n'), statut: 'nouvelle' });
+    bois: t('bois'), budget: t('budget'), photos: liens.join('\n'), statut: 'en attente', ref: ref_() });
   let pdf = null;
   try { pdf = projetPdf_(prenom, email, infos); } catch (err) { console.error(err); }
   const pj = blobs.slice(); if (pdf) pj.unshift(pdf);
   const mail = { to: cfg.email_reception, replyTo: email, subject: 'Willbwa : demande de projet de ' + prenom,
     body: infos.map(x => x[0] + ' : ' + x[1]).join('\n') + '\n\nE-mail : ' + email + '\n\nLe PDF joint est à imprimer.' };
   if (pj.length) mail.attachments = pj;
-  MailApp.sendEmail(mail);
+  const ok1 = envoyerMail_(mail);
   const F = 'font-family:Arial,Helvetica,sans-serif;', e = escH_;
   const lignes = infos.map(x => '<tr><td style="' + F + 'padding:6px 12px 6px 0;font-size:13px;color:#6f5a45;vertical-align:top;white-space:nowrap">' + e(x[0]) + '</td><td style="' + F + 'padding:6px 0;font-size:14px;color:#3a2616">' + e(x[1]).replace(/\n/g, '<br>') + '</td></tr>').join('');
   const contenu = '<tr><td style="padding:26px 24px 8px"><div style="' + F + 'font-size:20px;font-weight:bold;color:#3a2616">Merci ' + e(prenom) + ' !</div>' +
     '<p style="' + F + 'font-size:15px;line-height:1.5;color:#3a2616;margin:10px 0 0">J’ai bien reçu ta demande de projet. Voici ce que tu m’as indiqué :</p></td></tr>' +
     '<tr><td style="padding:6px 24px"><table role="presentation" style="border-collapse:collapse">' + lignes + '</table></td></tr>' +
     '<tr><td style="padding:10px 24px"><div style="' + F + 'background:#f1e3cb;border-radius:6px;padding:12px 14px;font-size:14px;line-height:1.5;color:#6b3d1c">Ceci est une <b>demande de projet</b>, pas une commande. Je regarde si c’est réalisable (et dans quel budget), puis je te réponds par e-mail. Il se peut aussi que ce ne soit pas possible : tu ne t’engages à rien avant que nous soyons d’accord. Tu peux répondre directement à ce message.</div></td></tr>';
-  MailApp.sendEmail({ to: email, replyTo: cfg.email_reception, name: 'Willbwa', subject: 'Willbwa : ta demande de projet',
+  const ok2 = envoyerMail_({ to: email, replyTo: cfg.email_reception, name: 'Willbwa', subject: 'Willbwa : ta demande de projet',
     body: 'Bonjour ' + prenom + ',\n\nMerci ! J’ai bien reçu ta demande de projet :\n' + infos.map(x => x[0] + ' : ' + x[1]).join('\n') +
       '\n\nCeci est une demande de projet, pas une commande : je regarde si c’est réalisable (et dans quel budget) puis je te réponds par e-mail.\n\nWillbwa · ' + SITE_URL,
     htmlBody: mailCadre_(cfg, contenu) });
-  return { ok: true };
+  return { ok: true, emailsOk: ok1 && ok2 };
 }
 
 function projetPdf_(prenom, email, infos) {
@@ -476,9 +480,269 @@ function projetPdf_(prenom, email, infos) {
     '<p style="margin:4px 0 20px;font-size:12px;color:#6F5A45">Reçue le ' + Utilities.formatDate(new Date(), FUSEAU, 'dd/MM/yyyy à HH:mm') + '</p>' +
     '<table style="border-collapse:collapse;margin-bottom:18px">' + info('Prénom', prenom) + info('E-mail', email) + infos.map(x => info(x[0], x[1])).join('') + '</table>' +
     '<h3 style="font-size:15px;margin:26px 0 10px">À faire</h3><table style="border-collapse:collapse">' +
-    coche('Répondu au client (réalisable ou non, budget)') + coche('Devis ou prix envoyé') + coche('Accord du client') + coche('Terminé et remis (puis noter la vente dans SWA)') + '</table></body>';
+    coche('Répondu au client (réalisable ou non, budget)') + coche('Devis ou prix envoyé') + coche('Accord du client') + coche('Terminé et remis') + '</table></body>';
   return Utilities.newBlob(html, 'text/html', 'projet.html').getAs('application/pdf').setName(('Projet ' + prenom + ' ' + Utilities.formatDate(new Date(), FUSEAU, 'yyyy-MM-dd')).replace(/[\\\/:*?"<>|]/g, '-') + '.pdf');
 }
+
+
+/* ================= ESPACE PRIVÉ : protégé par mot de passe ================= */
+const DUREE_SESSION = 30 * 24 * 3600 * 1000;
+function hache_(t) { return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, t, Utilities.Charset.UTF_8)); }
+// Le mot de passe écrit dans la propriété MOT_DE_PASSE est transformé en empreinte, puis effacé.
+function activerMotDePasse_() {
+  const p = PropertiesService.getScriptProperties(), clair = p.getProperty('MOT_DE_PASSE');
+  if (!clair) return false;
+  if (clair.length < 10) throw new Error('Mot de passe trop court : 10 caractères minimum.');
+  const sel = Utilities.getUuid();
+  p.setProperty('MDP_SEL', sel); p.setProperty('MDP_HASH', hache_(sel + clair));
+  p.deleteProperty('MOT_DE_PASSE'); p.deleteProperty('SESSIONS');      // nouveau mot de passe : tous les appareils sont déconnectés
+  return true;
+}
+function sessions_() {
+  let s = {}; try { s = JSON.parse(PropertiesService.getScriptProperties().getProperty('SESSIONS') || '{}'); } catch (e) {}
+  Object.keys(s).forEach(k => { if (s[k] < Date.now()) delete s[k]; });
+  return s;
+}
+function sauverSessions_(s) {
+  const cles = Object.keys(s).sort((a, b) => s[b] - s[a]).slice(0, 20), o = {};
+  cles.forEach(k => { o[k] = s[k]; });
+  PropertiesService.getScriptProperties().setProperty('SESSIONS', JSON.stringify(o));
+}
+function connexion_(mdp) {
+  activerMotDePasse_();
+  const p = PropertiesService.getScriptProperties(), cache = CacheService.getScriptCache(), essais = Number(cache.get('essais')) || 0;
+  if (essais >= 8) throw new Error('Trop d’essais. Réessaie dans 15 minutes.');
+  if (!p.getProperty('MDP_HASH')) throw new Error('Mot de passe pas encore configuré dans Google.');
+  if (hache_(p.getProperty('MDP_SEL') + String(mdp || '').slice(0, 200)) !== p.getProperty('MDP_HASH')) {
+    cache.put('essais', String(essais + 1), 900);
+    throw new Error('Mot de passe incorrect.');
+  }
+  cache.remove('essais');
+  const jeton = Utilities.getUuid() + Utilities.getUuid(), s = sessions_();
+  s[hache_(jeton)] = Date.now() + DUREE_SESSION; sauverSessions_(s);
+  return jeton;
+}
+function admin_(d) {
+  const verrou = LockService.getScriptLock(); verrou.waitLock(20000);
+  try {
+    if (d.type === 'admin_connexion') { const jeton = connexion_(d.mdp); return { ok: true, jeton: jeton, donnees: adminDonnees_() }; }
+    const s = sessions_(), cle = hache_(String(d.jeton || ''));
+    if (!s[cle]) return { ok: false, deconnecte: true, erreur: 'Reconnecte-toi.' };
+    if (d.type === 'admin_deconnexion') { delete s[cle]; sauverSessions_(s); return { ok: true }; }
+    let message = '';
+    if (d.type === 'admin_action') {
+      if (!ACTIONS.hasOwnProperty(d.action)) throw new Error('Action inconnue.');
+      message = ACTIONS[d.action](d) || 'Enregistré.';
+      cacheVider_();
+    } else if (d.type === 'admin_pdf') {
+      const c = trouver_('Reservations', d.ref).o, b = reservationPdf_({ date: c.date_heure instanceof Date ? c.date_heure : null, client: c.client, email: c.email, tel: c.telephone,
+        remise: libRemise_(c.remise), marche: c.marche, adresse: c.adresse, note: c.note, lignes: detail_(c) });
+      return { ok: true, nom: b.getName(), pdf: Utilities.base64Encode(b.getBytes()) };
+    } else if (d.type !== 'admin_lire') throw new Error('Demande inconnue.');
+    SpreadsheetApp.flush();
+    return { ok: true, message: message, donnees: adminDonnees_() };
+  } finally { verrou.releaseLock(); }
+}
+function libRemise_(t) { return String(t).indexOf('chez') >= 0 ? LIB.domicile : String(t); }
+
+/* ---------- Tout ce que l'espace privé affiche, en une seule lecture ---------- */
+function adminDonnees_() {
+  ['Reservations', 'Ventes', 'Depenses', 'Mouvements', 'Marches', 'Messages', 'Projets'].forEach(assurerRefs_);
+  const heure = v => v instanceof Date ? Utilities.formatDate(v, FUSEAU, 'yyyy-MM-dd HH:mm') : String(v || '');
+  const t = v => String(v == null ? '' : v);
+  const commandes = lire_('Reservations').map(c => ({ ref: c.ref, date: heure(c.date_heure), client: t(c.client), email: t(c.email), telephone: t(c.telephone),
+    remise: libRemise_(c.remise), marche: t(c.marche), adresse: t(c.adresse), note: t(c.note), total: Number(c.total) || 0, etat: etatCommande_(c.statut),
+    paiement: t(c.paiement), total_paye: c.total_paye === '' || c.total_paye == null ? null : Number(c.total_paye), lignes: detail_(c), texte: t(c.articles) })).reverse();
+  const articles = lire_('Catalogue').filter(a => t(a.nom).trim()).map(a => {
+    const o = {}; ONGLETS.Catalogue.forEach(k => { o[k] = t(a[k]); }); return o;
+  });
+  const ventes = lire_('Ventes').map(v => ({ ref: v.ref, date: dateIso_(v.date), creation: t(v.creation), quantite: Number(v.quantite) || 0, prix: Number(v.prix_unitaire) || 0,
+    lieu: t(v.lieu), mode: portefeuille_(v.mode_paiement), commande: t(v.ref_commande) }));
+  const depenses = lire_('Depenses').map(v => ({ ref: v.ref, date: dateIso_(v.date), description: t(v.description), montant: Number(v.montant) || 0, mode: portefeuille_(v.mode_paiement) }));
+  const transferts = lire_('Mouvements').map(v => ({ ref: v.ref, date: dateIso_(v.date), montant: Number(v.montant) || 0, de: portefeuille_(v.de), vers: portefeuille_(v.vers) }));
+  const argent = { liquide: 0, banque: 0, ventes: 0, depenses: 0, inconnu: 0 };
+  ventes.forEach(v => { const m = v.quantite * v.prix; argent.ventes += m; if (v.mode) argent[v.mode] += m; else argent.inconnu += m; });
+  depenses.forEach(v => { argent.depenses += v.montant; if (v.mode) argent[v.mode] -= v.montant; });
+  transferts.forEach(v => { if (v.de && v.vers) { argent[v.de] -= v.montant; argent[v.vers] += v.montant; } });
+  const stats = { visite: 0, article_consulte: 0, ajout_selection: 0, reservation_recue: 0, top: [] }, vues = {};
+  lire_('Statistiques').forEach(s => {
+    if (typeof stats[s.evenement] === 'number') stats[s.evenement]++;
+    if (s.evenement === 'article_consulte' && s.article_nom) vues[s.article_nom] = (vues[s.article_nom] || 0) + 1;
+  });
+  stats.top = Object.keys(vues).sort((a, b) => vues[b] - vues[a]).slice(0, 10).map(n => [n, vues[n]]);
+  const marches = lire_('Marches').map(m => ({ ref: m.ref, date: dateIso_(m.date), date_fin: dateIso_(m.date_fin), lieu: t(m.lieu), horaires: t(m.horaires), remarque: t(m.remarque), public: t(m.public), photos: t(m.photos) }));
+  const messages = lire_('Messages').map(m => ({ ref: m.ref, date: heure(m.date_heure), nom: t(m.nom), email: t(m.email), message: t(m.message) })).reverse();
+  const projets = lire_('Projets').map(p => {
+    const o = { ref: p.ref, date: heure(p.date_heure), statut: /^(termin|accept)/.test(bas_(p.statut)) ? 'terminé' : bas_(p.statut).indexOf('refus') === 0 ? 'refusé' : 'en attente' };
+    ['type', 'creation', 'prenom', 'email', 'projet', 'usage', 'modification', 'description', 'dimensions', 'bois', 'budget', 'photos'].forEach(k => { o[k] = t(p[k]); }); return o;
+  }).reverse();
+  return { commandes: commandes, articles: articles, ventes: ventes.reverse(), depenses: depenses.reverse(), transferts: transferts.reverse(), argent: argent,
+    stats: stats, marches: marches, messages: messages, projets: projets };
+}
+function portefeuille_(v) {
+  const m = bas_(v);
+  return ['liquide', 'espèces', 'especes', 'cash'].indexOf(m) >= 0 ? 'liquide' : ['banque', 'virement', 'qr', 'carte'].indexOf(m) >= 0 ? 'banque' : '';
+}
+function montant_(v, nom) {
+  const n = Number(String(v).replace(',', '.'));
+  if (String(v).trim() === '' || !isFinite(n) || n < 0 || n > 100000) throw new Error('Montant invalide' + (nom ? ' pour ' + nom : '') + '.');
+  return Math.round(n * 100) / 100;
+}
+function mode_(v, prix) {
+  if (!prix) return '';                                  // offert : aucun argent reçu
+  if (v !== 'liquide' && v !== 'banque') throw new Error('Choisis Liquide ou Virement.');
+  return v;
+}
+function jourDate_(v) {
+  const m = String(v || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12) : new Date();
+}
+function retirerVentesCommande_(ref) {
+  lignes_('Ventes').filter(v => String(v.o.ref_commande) === String(ref)).reverse().forEach(v => supprimerLigne_('Ventes', v.n));
+}
+function libererStock_(c) {   // remet en stock les pièces d'une commande, une seule fois
+  if (String(c.o.stock_rendu).trim() === 'oui') return;
+  const pris = String(c.o.stock_pris || '').trim();
+  paires_(pris ? pris : c.o.ids_qte).forEach(p => rendreStock_(p.id, p.q));
+  ecrire_('Reservations', c.n, { stock_rendu: 'oui' });
+}
+// Photos envoyées depuis l'espace privé : enregistrées dans le Drive et visibles par lien
+function enregistrerPhotos_(photos, prefixe) {
+  const liste = Array.isArray(photos) ? photos.slice(0, 6) : [];
+  if (!liste.length) return [];
+  const it = DriveApp.getFoldersByName(DOSSIER_PHOTOS), dossier = it.hasNext() ? it.next() : DriveApp.createFolder(DOSSIER_PHOTOS);
+  return liste.map((p, i) => {
+    const m = String(p).match(/^data:image\/jpeg;base64,([A-Za-z0-9+\/=]+)$/);
+    if (!m || m[1].length > 3400000) throw new Error('Photo illisible ou trop lourde.');
+    const f = dossier.createFile(Utilities.newBlob(Utilities.base64Decode(m[1]), 'image/jpeg', prefixe + '-' + Date.now() + '-' + (i + 1) + '.jpg'));
+    f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    return f.getUrl();
+  });
+}
+
+const ACTIONS = {
+  // « Terminée et payée » : la commande entre dans les ventes, une seule fois
+  commande_terminer: d => {
+    const c = trouver_('Reservations', d.ref), etat = etatCommande_(c.o.statut);
+    if (etat === 'annulée') throw new Error('Cette commande est annulée.');
+    if (lire_('Ventes').some(v => String(v.ref_commande) === String(d.ref))) return 'Cette vente était déjà comptée.';
+    const lignes = detail_(c.o);
+    if (!lignes.length) throw new Error('Articles illisibles pour cette commande.');
+    const prix = lignes.map((l, i) => montant_((d.prix || [])[i], l.nom)), total = prix.reduce((s, p, i) => s + p * lignes[i].q, 0);
+    const mode = mode_(d.paiement, total);
+    lignes.forEach((l, i) => ajouter_('Ventes', { date: new Date(), creation: l.nom, quantite: l.q, prix_unitaire: prix[i], lieu: 'Commande du site',
+      mode_paiement: prix[i] ? mode : '', ref: ref_(), id_article: l.id, ref_commande: d.ref, stock_pris: 0 }));
+    ecrire_('Reservations', c.n, { statut: 'terminée', paiement: mode || 'offert', total_paye: total });
+    return 'Commande terminée et ajoutée aux ventes.';
+  },
+  commande_annuler: d => {
+    const c = trouver_('Reservations', d.ref);
+    retirerVentesCommande_(d.ref); libererStock_(c);
+    ecrire_('Reservations', c.n, { statut: 'annulée', paiement: '', total_paye: '' });
+    return 'Commande annulée : les pièces sont de nouveau en stock.';
+  },
+  commande_supprimer: d => {
+    const c = trouver_('Reservations', d.ref);
+    retirerVentesCommande_(d.ref); libererStock_(c);
+    supprimerLigne_('Reservations', c.n);
+    return 'Commande supprimée.';
+  },
+  // Ventes hors site (marché, cadeau…) : plusieurs lignes d'un coup
+  ventes_ajouter: d => {
+    const lot = net_(d.lot, 40);
+    if (!lot) throw new Error('Envoi invalide.');
+    if (lire_('Ventes').some(v => String(v.lot) === lot)) return 'Ces ventes étaient déjà enregistrées.';
+    const cat = {}; lire_('Catalogue').forEach(a => { if (String(a.nom).trim()) cat[String(a.id)] = a; });
+    const lignes = (Array.isArray(d.lignes) ? d.lignes : []).slice(0, 150).map(l => {   // tout est vérifié avant la première écriture
+      const a = cat[String(l.id)], q = Number(l.quantite);
+      if (!a) throw new Error('Aucun article avec le numéro ' + net_(l.id, 20) + '.');
+      if (!Number.isInteger(q) || q < 1 || q > 999) throw new Error('Quantité invalide pour ' + a.nom + '.');
+      const prix = montant_(l.prix, a.nom);
+      return { id: String(l.id), nom: a.nom, q: q, prix: prix, mode: mode_(l.paiement, prix) };
+    });
+    if (!lignes.length) throw new Error('Aucune vente à enregistrer.');
+    const trop = [];
+    lignes.forEach(l => {
+      const x = lignes_('Catalogue').filter(a => String(a.o.id) === l.id)[0];
+      const avant = bas_(x.o.disponibilite);
+      if (avant === 'épuisé') ecrire_('Catalogue', x.n, { disponibilite: 'en stock' });   // vendu : passera dans les anciennes créations
+      const suivi = (avant === 'en stock' || avant === 'épuisé') && x.o.quantite !== '' && !isNaN(Number(x.o.quantite));
+      const pris = prendreStock_(l.id, l.q);
+      if (suivi && pris < l.q) trop.push(l.nom);
+      ajouter_('Ventes', { date: jourDate_(d.date), creation: l.nom, quantite: l.q, prix_unitaire: l.prix, lieu: net_(d.lieu, 120), mode_paiement: l.mode,
+        ref: ref_(), id_article: l.id, stock_pris: pris, dispo_avant: avant === 'épuisé' ? 'épuisé' : '', lot: lot });
+    });
+    return lignes.length + ' vente(s) enregistrée(s).' + (trop.length ? ' Stock à vérifier : ' + trop.join(', ') + '.' : '');
+  },
+  vente_supprimer: d => {
+    const v = trouver_('Ventes', d.ref);
+    if (v.o.ref_commande) throw new Error('Cette vente vient d’une commande : annule ou supprime la commande.');
+    if (v.o.id_article !== '' && v.o.id_article != null) rendreStock_(v.o.id_article, Number(v.o.stock_pris) || 0, v.o.dispo_avant);
+    supprimerLigne_('Ventes', v.n);
+    return 'Vente supprimée.';
+  },
+  depense_ajouter: d => {
+    const desc = net_(d.description, 300), m = montant_(d.montant);
+    if (!desc || !m) throw new Error('Indique une description et un montant.');
+    ajouter_('Depenses', { date: jourDate_(d.date), description: desc, montant: m, mode_paiement: mode_(d.paiement, m), ref: ref_() });
+  },
+  transfert_ajouter: d => {
+    const m = montant_(d.montant);
+    if (!m || ['liquide', 'banque'].indexOf(d.de) < 0) throw new Error('Indique un montant.');
+    ajouter_('Mouvements', { date: jourDate_(d.date), type: 'transfert', montant: m, de: d.de, vers: d.de === 'liquide' ? 'banque' : 'liquide', ref: ref_() });
+  },
+  depense_supprimer: d => { supprimerLigne_('Depenses', trouver_('Depenses', d.ref).n); return 'Supprimé.'; },
+  transfert_supprimer: d => { supprimerLigne_('Mouvements', trouver_('Mouvements', d.ref).n); return 'Supprimé.'; },
+  article_sauver: d => {
+    const c = d.champs || {}, v = {};
+    v.nom = net_(c.nom, 120);
+    if (!v.nom) throw new Error('Le nom est obligatoire.');
+    ['categorie', 'essence', 'dimensions', 'finition'].forEach(k => { v[k] = net_(c[k], 150); });
+    v.description = net_(c.description, 2000);
+    v.prix = montant_(c.prix || 0, 'le prix');
+    v.disponibilite = ['en stock', 'sur commande', 'épuisé', 'ancien'].indexOf(c.disponibilite) >= 0 ? c.disponibilite : 'en stock';
+    v.visible = c.visible === 'non' ? 'non' : 'oui';
+    v.quantite = String(c.quantite).trim() === '' ? '' : Number(c.quantite);
+    if (v.quantite !== '' && (!Number.isInteger(v.quantite) || v.quantite < 0)) throw new Error('La quantité doit être un nombre entier.');
+    v.ordre = /^[1-5]$/.test(String(c.ordre)) ? Number(c.ordre) : '';
+    v.cout_fabrication = String(c.cout_fabrication || '').trim() === '' ? '' : montant_(c.cout_fabrication, 'le coût');
+    assurerOnglet_('Catalogue');
+    const tous = lignes_('Catalogue');
+    const x = d.id ? tous.filter(a => String(a.o.id) === String(d.id))[0] : null;
+    if (d.id && !x) throw new Error('Article introuvable : actualise la page.');
+    const liens = String(c.photo || '').split(/[\s,;]+/).filter(u => /^https:\/\//.test(u)).concat(enregistrerPhotos_(d.photos, 'article'));
+    v.photo = liens.join('\n');
+    if (x) { ecrire_('Catalogue', x.n, v); return 'Article enregistré.'; }
+    // Nouvel article : on prend le premier numéro libre déjà préparé dans la feuille, sinon le suivant
+    const libre = tous.filter(a => String(a.o.id).trim() !== '' && !String(a.o.nom).trim()).sort((a, b) => Number(a.o.id) - Number(b.o.id))[0];
+    if (libre) { ecrire_('Catalogue', libre.n, v); return 'Article n° ' + libre.o.id + ' créé.'; }
+    v.id = tous.reduce((m, a) => Math.max(m, Number(a.o.id) || 0), 0) + 1;
+    ajouter_('Catalogue', v);
+    return 'Article n° ' + v.id + ' créé.';
+  },
+  marche_sauver: d => {
+    const c = d.champs || {}, lieu = net_(c.lieu, 150);
+    if (!lieu || !/^\d{4}-\d{2}-\d{2}$/.test(c.date)) throw new Error('Indique la date et le lieu.');
+    const fin = /^\d{4}-\d{2}-\d{2}$/.test(c.date_fin) && c.date_fin >= c.date ? c.date_fin : c.date;
+    const x = d.ref ? trouver_('Marches', d.ref) : null;
+    const liens = String(c.photos || '').split(/[\s,;]+/).filter(u => /^https:\/\//.test(u)).concat(enregistrerPhotos_(d.photos, 'marche'));
+    const v = { date: jourDate_(c.date), date_fin: jourDate_(fin), lieu: lieu, horaires: texte_(net_(c.horaires, 150)), remarque: net_(c.remarque, 500), public: c.public === 'non' ? 'non' : 'oui', photos: liens.join('\n') };
+    if (x) ecrire_('Marches', x.n, v); else { v.ref = ref_(); ajouter_('Marches', v); }
+    return 'Marché enregistré.';
+  },
+  marche_supprimer: d => { supprimerLigne_('Marches', trouver_('Marches', d.ref).n); return 'Marché supprimé.'; },
+  message_supprimer: d => { supprimerLigne_('Messages', trouver_('Messages', d.ref).n); return 'Message supprimé.'; },
+  projet_statut: d => {
+    if (['en attente', 'terminé', 'refusé'].indexOf(d.statut) < 0) throw new Error('Choix invalide.');
+    ecrire_('Projets', trouver_('Projets', d.ref).n, { statut: d.statut });
+  },
+  projet_supprimer: d => {
+    const p = trouver_('Projets', d.ref);
+    String(p.o.photos || '').split(/\s+/).forEach(u => { const m = u.match(/[-\w]{25,}/); if (m) { try { DriveApp.getFileById(m[0]).setTrashed(true); } catch (e) { console.error(e.message); } } });
+    supprimerLigne_('Projets', p.n);
+    return 'Demande supprimée.';
+  }
+};
 
 /* ---------- Effacement automatique des données personnelles (lancé chaque nuit par le minuteur) ---------- */
 function nettoyerDonnees() {
@@ -505,7 +769,7 @@ function nettoyerDonnees() {
     if (c) resume.push(nom + ' : ' + c);
   };
   // réservations : on efface les données personnelles et on garde les articles et totaux (pour tes statistiques)
-  traiter('Reservations', 'conservation_reservations_mois', ['client', 'email', 'telephone', 'adresse', 'note'], s => /^(remise|annul)/.test(s), false, null);
+  traiter('Reservations', 'conservation_reservations_mois', ['client', 'email', 'telephone', 'adresse', 'note'], s => /^(remise|annul|termin)/.test(s), false, null);
   traiter('Projets', 'conservation_projets_mois', ['prenom', 'email', 'projet', 'usage', 'modification', 'description'], s => /^(accept|refus|termin)/.test(s), false, 'photos');
   traiter('Messages', 'conservation_messages_mois', [], () => true, true, null);
   Logger.log(resume.length ? 'Effacé : ' + resume.join(' ; ') : 'Rien à effacer.');
