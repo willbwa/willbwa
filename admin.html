@@ -51,10 +51,12 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 #connexion{max-width:380px;margin:12vh auto;text-align:center}#connexion form{display:grid;gap:12px;text-align:left}
 .defile{overflow-x:auto}#photos{display:flex;flex-wrap:wrap;gap:10px}#photos figure{margin:0;width:130px;text-align:center}#photos img,#photos .sans{width:130px;height:130px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:8px}#photos figcaption{display:flex;gap:4px;justify-content:space-between;align-items:center;margin-top:4px;font-size:13px}#photos button{padding:5px 8px;font-size:13px}.detail td:first-child{width:46px}
 .fiche{box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;align-items:center;text-align:center;gap:1.2mm;padding:3.5mm 5mm;background:#fff;color:#2b1a0e;border:1px dashed #bbb;line-height:1.3;font-family:Georgia,serif}
-.fiche>*{flex:none;max-width:100%}.fiche img{height:auto}.f-titre{font-size:1.25em;color:#6b3d1c}.f-texte{white-space:pre-line}
+.fiche>*{flex:none;max-width:100%}.fiche img{height:auto}.f-titre{font-size:1.25em;color:#6b3d1c}.f-texte{align-self:stretch}.f-texte>div,.f-titre{text-wrap:balance}
 .fiche .f-essence{display:flex;gap:2mm;align-self:stretch;align-items:flex-end;margin-top:auto;padding-top:1mm}.f-essence i{flex:1;border-bottom:1px solid #6b3d1c}
 .f-contact{font-size:.72em;color:#6b3d1c;margin-top:1mm}.f-texte+.f-contact{margin-top:auto}
 .planche{display:grid;justify-content:center;break-after:page}.planche:last-child{break-after:auto}
+.logo{display:flex;flex-direction:column;margin:0}.logo img{height:110px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px;margin-bottom:8px}.logo .boutons{margin-top:auto;padding-top:10px}
+.info-ligne{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}.info-ligne:last-child{border:0}.info-ligne>div{min-width:0;overflow-wrap:anywhere}
 #impression{display:none}
 @media print{
   body{background:#fff;color:#000}body>*:not(#impression){display:none!important}#impression{display:block}
@@ -99,7 +101,7 @@ const memoire = {
   lire: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } },
   mettre: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 };
-let jeton = memoire.lire('wb_jeton', ''), D = null, onglet = 'commandes', filtre = 'en attente', occupe = false;
+let jeton = memoire.lire('wb_jeton', ''), D = null, onglet = 'accueil', filtre = 'en attente', occupe = false;
 let panier = memoire.lire('wb_panier', { lot: '', lignes: [], lieu: '', mode: 'liquide' });
 
 /* ---------- Échanges avec Google ---------- */
@@ -149,7 +151,7 @@ $('#sortir').onclick = () => { appel({ type: 'admin_deconnexion' }).catch(() => 
 $('#actualiser').onclick = charger;
 
 /* ---------- Structure ---------- */
-const ONGLETS = [['commandes', 'Commandes'], ['vendre', 'Vendre (marché)'], ['argent', 'Argent'], ['articles', 'Articles'], ['marches', 'Marchés'], ['fiches', 'Fiches'], ['messages', 'Messages'], ['stats', 'Statistiques']];
+const ONGLETS = [['accueil', 'Accueil'], ['commandes', 'Commandes'], ['vendre', 'Vendre (marché)'], ['argent', 'Argent'], ['articles', 'Articles'], ['marches', 'Marchés'], ['fiches', 'Fiches'], ['messages', 'Messages'], ['stats', 'Statistiques']];
 function afficher() {
   if (!D) return;
   const n = D.commandes.filter(c => c.etat === 'en attente').length;
@@ -324,7 +326,7 @@ const modeleFiche = f => MODELES[f.format] || MODELES.moyenne;
 function htmlFiche(f) {
   const m = modeleFiche(f), c = D.contact || {};
   return '<div class="fiche" style="width:' + m.l + 'mm;height:' + m.h + 'mm;font-size:' + m.police + 'pt"><img src="logo-large.png?v=20261204" alt="Willbwa" style="width:' + m.logo + 'mm">' +
-    (f.titre ? '<b class="f-titre">' + esc(f.titre) + '</b>' : '') + '<div class="f-texte">' + esc(f.texte) + '</div>' +
+    (f.titre ? '<b class="f-titre">' + esc(f.titre) + '</b>' : '') + '<div class="f-texte">' + String(f.texte || '').split('\n').map(t => '<div>' + (esc(t) || '&nbsp;') + '</div>').join('') + '</div>' +
     (f.essence !== 'non' ? '<div class="f-essence"><span>Essence de bois :</span><i></i></div>' : '') +
     '<div class="f-contact">' + [c.telephone, c.email, c.instagram].filter(Boolean).map(esc).join(' · ') + '</div></div>';
 }
@@ -371,8 +373,32 @@ function imprimerFiche(ref) {
 /* ---------- Pages ---------- */
 const sur = (texte, action) => { if (confirm(texte)) action(); };
 const PAGES = {
+  accueil(p) {
+    const c = D.contact || {}, base = new URL('.', location.href).href;
+    const n = D.commandes.filter(x => x.etat === 'en attente').length;
+    const logos = [['logo-large.png', 'Logo pour tes documents', 'Fond transparent', 'Willbwa logo.png'],
+      ['logo-profil.png', 'Photo de profil', 'WhatsApp, Instagram, Gmail', 'Willbwa photo de profil.png']];
+    const infos = [['Site', base], ['Espace privé', base + 'admin.html'], ['E-mail', c.email], ['Téléphone', c.telephone], ['Instagram', c.instagram]].filter(x => x[1]);
+    const compte = c.email ? '?authuser=' + encodeURIComponent(c.email) : '';
+    const liens = [['Voir le site', base], ['Instagram', 'https://www.instagram.com/artisan_willbwa/'], ['Gmail', 'https://mail.google.com/mail/' + compte],
+      ['Mes feuilles Google', 'https://docs.google.com/spreadsheets/' + compte], ['Apps Script', 'https://script.google.com/home' + compte], ['Search Console', 'https://search.google.com/search-console' + compte]];
+    p.innerHTML = '<div class="carte ' + (n ? 'attente' : 'ok') + '"><div class="tete"><h3>' + (n ? n + ' commande' + (n > 1 ? 's' : '') + ' en attente' : 'Aucune commande en attente') + '</h3><button data-a="commandes">Voir les commandes</button></div></div>' +
+      '<h2>Mon logo</h2><div class="grille" style="align-items:stretch">' + logos.map(l => '<div class="carte logo"><img src="' + l[0] + '?v=20261204" alt="' + l[1] + '"><b>' + l[1] + '</b><span class="soft">' + l[2] + '</span><div class="boutons"><button class="or" data-a="image" data-r="' + l[0] + '">Copier</button><a class="btn" href="' + l[0] + '" download="' + l[3] + '">Télécharger</a></div></div>').join('') + '</div>' +
+      '<h2>Mes infos</h2><div class="carte">' + infos.map((x, i) => '<div class="info-ligne"><div><span class="soft">' + x[0] + '</span><br><b>' + esc(x[1]) + '</b></div><button data-a="texte" data-r="' + i + '">Copier</button></div>').join('') + '</div>' +
+      '<h2>Raccourcis</h2><div class="boutons">' + liens.map(l => '<a class="btn" href="' + esc(l[1]) + '" target="_blank" rel="noopener">' + l[0] + '</a>').join('') + '</div>';
+    brancher(p, {
+      commandes: () => { onglet = 'commandes'; filtre = 'en attente'; afficher(); },
+      texte: r => navigator.clipboard.writeText(infos[r][1]).then(() => info('Copié : ' + infos[r][1]), () => info('Copie impossible : sélectionne le texte à la main.', true)),
+      image: r => {
+        try { navigator.clipboard.write([new ClipboardItem({ 'image/png': fetch(r + '?v=20261204').then(x => x.blob()) })]).then(() => info('Logo copié : colle-le avec Ctrl+V.'), () => info('Copie impossible : utilise Télécharger.', true)); }
+        catch (e) { info('Copie impossible : utilise Télécharger.', true); }
+      }
+    });
+  },
   commandes(p) {
-    const etats = [['en attente', 'En attente'], ['terminée', 'Terminées'], ['annulée', 'Annulées']];
+    // « Annulées » n’apparaît que s’il y en a au moins une
+    const etats = [['en attente', 'En attente'], ['terminée', 'Terminées'], ['annulée', 'Annulées']].filter(e => e[0] !== 'annulée' || D.commandes.some(c => c.etat === 'annulée'));
+    if (!etats.some(e => e[0] === filtre)) filtre = 'en attente';
     const l = D.commandes.filter(c => c.etat === filtre);
     p.innerHTML = '<div class="boutons" style="margin:0 0 14px">' + etats.map(e => '<button data-a="filtre" data-r="' + e[0] + '" class="' + (filtre === e[0] ? 'on' : '') + '">' + e[1] + ' (' + D.commandes.filter(c => c.etat === e[0]).length + ')</button>').join('') + '</div>' +
       '<input id="cherche-c" type="search" placeholder="Chercher un numéro ou un nom (dans toutes les commandes)" aria-label="Chercher une commande" style="margin-bottom:12px"><div id="liste-c"></div>';
