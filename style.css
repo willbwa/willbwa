@@ -119,3 +119,11 @@ details{border-bottom:1px solid var(--line);padding:10px 0;max-width:46em}summar
 @media(prefers-color-scheme:dark){.hero h1 img{background:#f5e9d6;padding:18px}}
 .hero p{margin-left:auto;margin-right:auto}
 .nav .marque img{width:34px;height:34px}
+
+/* Choix d'une pièce sur photo */
+.choix-titre{margin:0 0 10px}.choix{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-bottom:14px}
+.piece{margin:0;border:3px solid var(--line);border-radius:10px;overflow:hidden;background:var(--bg)}.piece.on{border-color:#2f6b3f}
+.p-photo{display:block;position:relative;width:100%;padding:0;border:0;background:none;cursor:zoom-in}.p-photo img{display:block;width:100%;aspect-ratio:1;object-fit:contain;background:#fff}
+.p-photo b{position:absolute;left:6px;top:6px;min-width:30px;height:30px;padding:0 6px;border-radius:99px;display:grid;place-items:center;background:#6b3d1c;color:#fff;font:700 15px var(--h)}
+.p-choix{width:100%;border:0;padding:11px 4px;background:var(--bg);color:var(--ink);font:700 14px var(--h);cursor:pointer}.piece.on .p-choix{background:#2f6b3f;color:#fff}
+.p-mini{width:46px;height:46px;object-fit:cover;border-radius:6px;flex:none}

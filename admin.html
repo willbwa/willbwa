@@ -34,7 +34,7 @@ button.rouge{color:var(--non)}header button{background:transparent;color:inherit
 .boutons{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 table{width:100%;border-collapse:collapse;margin-top:8px;font-size:15px}
 td,th{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}td.d,th.d{text-align:right;white-space:nowrap}
-.num{display:inline-block;min-width:30px;text-align:center;border:1px solid var(--line);border-radius:6px;padding:0 5px;font-weight:700;background:#fff}
+.num{display:inline-block;white-space:nowrap;min-width:30px;text-align:center;border:1px solid var(--line);border-radius:6px;padding:0 5px;font-weight:700;background:#fff}
 input,select,textarea{font:inherit;width:100%;padding:10px;border:1px solid #cdbb9e;border-radius:9px;background:#fff;color:var(--ink)}
 input.court{width:78px;padding:8px}
 label{display:grid;gap:4px;font-weight:600;font-size:14px}
@@ -59,6 +59,8 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 .info-ligne{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}.info-ligne:last-child{border:0}.info-ligne>div{min-width:0;overflow-wrap:anywhere}
 .affiche{height:270mm;box-sizing:border-box;border:1.2mm solid #6b3d1c;border-radius:6mm;display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;text-align:center;color:#2b1a0e;font-family:Georgia,serif;padding:8mm;overflow:hidden}
 .affiche .a-logo{width:150mm;height:auto}.a-titre{font-size:30pt;font-weight:700;color:#6b3d1c;line-height:1.2}.affiche .a-qr{width:92mm;height:92mm}.a-scan{font-size:19pt}.a-url{font-size:17pt;font-weight:700}.a-contact{font-size:13pt;line-height:1.5}
+.pieces{display:flex;flex-wrap:wrap;gap:10px}.pieces figure{margin:0;width:110px}.pieces img,.pieces .sans{width:110px;height:110px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:8px}.pieces figcaption{display:flex;justify-content:space-between;align-items:center;gap:4px;margin-top:4px;font-size:13px}.pieces button{padding:5px 9px;font-size:13px}
+.piece-cmd img,.piece-cmd .sans{width:72px;height:72px;object-fit:cover;border-radius:8px;margin-top:4px}input[readonly]{background:#eee5d3}
 #impression{display:none}
 @media print{
   body{background:#fff;color:#000}body>*:not(#impression){display:none!important}#impression{display:block}
@@ -169,7 +171,7 @@ function ouvrirBoite(html) { const b = $('#boite'); document.body.appendChild($(
 /* ---------- Commandes ---------- */
 function carteCommande(c) {
   const classe = c.etat === 'en attente' ? 'attente' : c.etat === 'terminée' ? 'ok' : 'non';
-  const lignes = c.lignes.length ? '<table class="detail">' + c.lignes.map(l => '<tr><td><span class="num">' + esc(l.id) + '</span></td><td>' + l.q + ' × <b>' + esc(l.nom) + '</b>' + (l.com ? '<br><span class="soft">Précision : ' + esc(l.com) + '</span>' : '') + '</td><td class="d">' + eur(l.q * l.prix) + '</td></tr>').join('') + '</table>' : '<p>' + esc(c.texte) + '</p>';
+  const lignes = c.lignes.length ? '<table class="detail">' + c.lignes.map(l => '<tr><td><span class="num">' + esc(l.id) + '</span></td><td>' + l.q + ' × <b>' + esc(l.nom) + '</b>' + (l.com ? '<br><span class="soft">Précision : ' + esc(l.com) + '</span>' : '') + (String(l.id).includes('-') && article(l.id) ? '<br><span class="piece-cmd">' + vignette(article(l.id).photo) + '</span>' : '') + '</td><td class="d">' + eur(l.q * l.prix) + '</td></tr>').join('') + '</table>' : '<p>' + esc(c.texte) + '</p>';
   const paye = c.etat === 'terminée' && c.total_paye != null ? ' · reçu ' + eur(c.total_paye) + ' (' + (NOMS_MODE[c.paiement] || esc(c.paiement)) + ')' : '';
   return '<article class="carte ' + classe + '" data-t="' + esc(((c.numero || '') + ' ' + c.client).toLowerCase()) + '"><div class="tete"><h3>' + (c.numero ? 'N° ' + esc(c.numero) + ' · ' : '') + esc(c.client) + '</h3><span class="etat">' + (c.etat === 'en attente' ? 'En attente de ta réponse' : c.etat === 'terminée' ? 'Terminée' : 'Annulée') + '</span></div>' +
     '<div class="soft">' + esc(dateFr(c.date)) + '</div>' +
@@ -206,11 +208,21 @@ async function telechargerPdf(ref) {
 }
 
 /* ---------- Vendre (marché) ---------- */
-const article = id => D.articles.find(a => a.id === String(id).trim());
+// Pièces à choisir sur photo : « 18-B » = pièce B de la création n° 18
+const lirePieces = a => { try { return (JSON.parse(a.pieces || '[]') || []).filter(p => p.s !== 'retiree'); } catch (e) { return []; } };
+const libres = a => lirePieces(a).filter(p => !p.s);
+const normNumero = t => String(t).trim().toUpperCase().replace(/^(\d+)[\s.\-]*([A-Z]{1,2})$/, '$1-$2');
+function article(id) {
+  const [n, l] = normNumero(id).split('-'), a = D.articles.find(x => x.id === n);
+  if (!a || !l) return a;
+  const p = lirePieces(a).find(x => x.l === l);
+  return p ? Object.assign({}, a, { id: n + '-' + l, nom: a.nom + ' – pièce ' + l, quantite: p.s ? '0' : '1', pieces: '', photo: p.p }) : undefined;
+}
 function sauvePanier(change) { if (change || !panier.lot) panier.lot = 'l' + Date.now() + Math.random().toString(36).slice(2, 7); memoire.mettre('wb_panier', panier); }
 // Nombre de pièces qu'on peut vendre : null = pas de limite (sur commande, ou quantité vide)
 function dispo(a) {
   if (a.disponibilite === 'ancien' || a.disponibilite === 'épuisé') return 0;
+  if (lirePieces(a).length) return a.disponibilite === 'en stock' ? libres(a).length : 0;
   if (a.disponibilite !== 'en stock' || a.quantite === '') return null;
   return Math.max(0, Number(a.quantite) || 0);
 }
@@ -218,6 +230,7 @@ const dansPanier = (id, saufLigne) => panier.lignes.reduce((s, l) => s + (l.id =
 function ajouterPanier(id, q, mode) {
   const a = article(id);
   if (!a) { info('Aucune création avec le numéro ' + id + '.', true); return false; }
+  if (lirePieces(a).length) { info(libres(a).length ? 'Ajoute la lettre de la pièce : ' + libres(a).map(p => a.id + '-' + p.l).join(', ') : a.nom + ' n’est plus disponible.', true); return false; }
   const max = dispo(a);
   if (max !== null && dansPanier(a.id) + q > max) { info(max === 0 ? a.nom + ' n’est pas disponible.' : 'Il n’y a que ' + max + ' × ' + a.nom + ' en stock.', true); return false; }
   const prix = mode === 'offert' ? 0 : nombre(a.prix) || 0;
@@ -228,7 +241,10 @@ function ajouterPanier(id, q, mode) {
 const parNumero = () => D.articles.slice().sort((a, b) => Number(a.id) - Number(b.id));
 const aVendre = () => parNumero().filter(a => dispo(a) !== 0);
 // Une case par pièce en stock, groupées par 5 (5 cases pour les créations sans limite)
-const cases = a => { const n = dispo(a) === null ? 5 : dispo(a); return Array.from({ length: Math.ceil(n / 5) }, (x, i) => '☐'.repeat(Math.min(5, n - 5 * i))).join('<br>'); };
+// Les créations à pièces : une case par pièce, avec sa lettre
+const aVendreDetail = () => aVendre().flatMap(a => lirePieces(a).length ? libres(a).map(p => article(a.id + '-' + p.l)) : [a]);
+const cases = a => {
+  if (lirePieces(a).length) { const l = libres(a); return Array.from({ length: Math.ceil(l.length / 4) }, (x, i) => l.slice(4 * i, 4 * i + 4).map(p => '☐' + p.l).join(' ')).join('<br>'); } const n = dispo(a) === null ? 5 : dispo(a); return Array.from({ length: Math.ceil(n / 5) }, (x, i) => '☐'.repeat(Math.min(5, n - 5 * i))).join('<br>'); };
 function feuillePapier() {
   $('#impression').innerHTML = '<img src="logo-large.png?v=20261204" alt="Willbwa" style="width:200px;display:block;margin-bottom:6px"><h2 style="margin:0 0 4px">Ventes du marché</h2><p style="margin:0 0 8px">Lieu : ______________________ &nbsp; Date : ____________<br>Une croix par pièce vendue, dans la colonne du paiement.</p>' +
     '<table><tr><th>N°</th><th>Création</th><th>Stock</th><th class="d">Prix</th><th>Liquide</th><th>Virement</th></tr>' +
@@ -240,7 +256,7 @@ function feuillePapier() {
 function reporterFeuille() {
   const entree = (a, m) => '<input class="court" data-m="' + m + '" type="number" min="0"' + (dispo(a) === null ? '' : ' max="' + dispo(a) + '"') + ' inputmode="numeric" aria-label="' + NOMS_MODE[m] + ' ' + esc(a.nom) + '">';
   const b = ouvrirBoite('<h2 style="margin-top:0">Reporter ma feuille</h2><p class="soft">Note le nombre de croix pour chaque création.</p><div class="defile"><table><tr><th>N°</th><th>Création (stock)</th><th>Liquide</th><th>Virement</th></tr>' +
-    aVendre().map(a => '<tr data-id="' + esc(a.id) + '"><td><span class="num">' + esc(a.id) + '</span></td><td>' + esc(a.nom) + (dispo(a) === null ? '' : ' <span class="soft">(' + dispo(a) + ')</span>') + '</td><td>' + entree(a, 'liquide') + '</td><td>' + entree(a, 'banque') + '</td></tr>').join('') +
+    aVendreDetail().map(a => '<tr data-id="' + esc(a.id) + '"><td><span class="num">' + esc(a.id) + '</span></td><td>' + esc(a.nom) + (dispo(a) === null ? '' : ' <span class="soft">(' + dispo(a) + ')</span>') + '</td><td>' + entree(a, 'liquide') + '</td><td>' + entree(a, 'banque') + '</td></tr>').join('') +
     '</table></div><div class="boutons"><button class="vert" id="ok-report">Ajouter à la liste</button><button data-fermer>Retour</button></div>');
   b.querySelector('#ok-report').onclick = () => {
     const saisies = [...b.querySelectorAll('tr[data-id]')].map(tr => ({ a: article(tr.dataset.id), q: [...tr.querySelectorAll('input')].map(i => ({ m: i.dataset.m, n: Math.max(0, parseInt(i.value, 10) || 0) })) }));
@@ -257,10 +273,10 @@ function champ(nom, libelle, valeur, type, choix) {
   if (type === 'textarea') return '<label style="grid-column:1/-1">' + libelle + '<textarea name="' + nom + '" rows="3" lang="fr" spellcheck="true">' + esc(valeur) + '</textarea></label>';
   return '<label>' + libelle + '<input name="' + nom + '" type="' + (type || 'text') + '" value="' + esc(valeur) + '" lang="fr" spellcheck="true"></label>';
 }
-function reduire(fichier) {
+function reduire(fichier, taille) {
   return new Promise((ok, ko) => {
     const url = URL.createObjectURL(fichier), im = new Image();
-    im.onload = () => { const k = Math.min(1, 1600 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url); ok(c.toDataURL('image/jpeg', .85)); };
+    im.onload = () => { const k = Math.min(1, (taille || 1600) / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url); ok(c.toDataURL('image/jpeg', .85)); };
     im.onerror = () => { URL.revokeObjectURL(url); ko(new Error('Une photo est illisible.')); };
     im.src = url;
   });
@@ -308,9 +324,9 @@ const TEXTES = {
   'Vase': ['Vase tourné à la main {bois}. Un insert en verre est fourni (3 cm de diamètre et {tube} cm de profondeur).',
     'Un vase {bois} qui met le veinage à l’honneur. Il contient un tube en verre de 3 cm de diamètre et {tube} cm de profondeur pour accueillir tes fleurs.',
     'Pièce façonnée à la main {bois}, parfaite pour quelques fleurs. L’eau reste dans le tube en verre fourni (3 cm de diamètre, {tube} cm de profondeur).'],
-  'Bougeoir': ['Bougeoir tourné à la main {bois}, pour une ambiance chaleureuse.',
-    'Un bougeoir {bois} qui laisse parler les veines du bois. Chaque pièce est unique.',
-    'Façonné à la main {bois}, ce bougeoir trouve facilement sa place sur une table ou une étagère.'],
+  'Bougeoir': ['Bougeoir tourné à la main {bois}, avec une petite coupelle en laiton. Une ambiance chaleureuse, en toute propreté.',
+    'Un bougeoir {bois} qui laisse parler les veines du bois. Sa coupelle en laiton apporte une finition soignée et plus de sécurité.',
+    'Façonné à la main {bois}, ce bougeoir à coupelle en laiton trouve facilement sa place sur une table ou une étagère.'],
   'Lampe': ['Lampe réalisée à la main {bois}. Douille E27 et ampoule standard fournies. Lampe prête à l’emploi.',
     'Une lampe {bois} à la forme naturelle, pour une lumière chaleureuse. Elle est équipée d’une douille E27 et fournie avec une ampoule standard.',
     'Pièce unique {bois} : le bois garde son caractère et la lumière le met en valeur. Douille E27 et ampoule standard fournies.'],
@@ -373,6 +389,38 @@ function aider(b, nouvelle) {
   maj();
 }
 
+// Une photo par pièce : le client choisit la sienne. Les lettres ne changent jamais.
+function zonePieces(b, id, a) {
+  const etat = { nouvelles: [], retirer: [] };
+  let toutes = [];
+  try { toutes = JSON.parse(a.pieces || '[]') || []; } catch (e) {}
+  const grille = b.querySelector('.grille');
+  if (!D.version) { grille.insertAdjacentHTML('beforebegin', '<p class="soft">Pour proposer des pièces au choix, mets d’abord à jour le script Google.</p>'); return etat; }
+  grille.insertAdjacentHTML('beforebegin', '<h3>Pièces au choix (facultatif)</h3><p class="soft" style="margin:4px 0">Quand les pièces sont différentes : une photo par pièce, et le client choisit. Photographie-les toutes : le stock devient le nombre de pièces. Colle sur chacune une étiquette avec son numéro et sa lettre.</p><div id="pieces" class="pieces"></div>' +
+    '<label class="btn" style="display:block;text-align:center;margin:8px 0 16px">📷 Ajouter une photo par pièce<input id="f-pieces" type="file" accept="image/*" multiple hidden></label>');
+  const lettre = i => (i < 26 ? '' : String.fromCharCode(64 + Math.floor(i / 26))) + String.fromCharCode(65 + i % 26);
+  const montrer = () => {
+    const gardees = toutes.filter(p => p.s !== 'retiree' && !etat.retirer.includes(p.l));
+    const tuile = (image, l, bas) => '<figure>' + image + '<figcaption><b>' + (id ? esc(id) + '-' : '') + l + '</b>' + bas + '</figcaption></figure>';
+    b.querySelector('#pieces').innerHTML = gardees.map(p => tuile(vignette(p.p), p.l, p.s ? '<span class="soft">réservée ou vendue</span>' : '<button type="button" class="rouge" data-r="' + p.l + '" aria-label="Retirer la pièce ' + p.l + '">✕</button>')).join('') +
+      etat.nouvelles.map((u, i) => tuile('<img alt="" src="' + u + '">', lettre(toutes.length + i), '<button type="button" class="rouge" data-n="' + i + '" aria-label="Retirer la nouvelle pièce">✕</button>')).join('');
+    b.querySelectorAll('#pieces [data-r]').forEach(x => { x.onclick = () => { if (confirm('Retirer la pièce ' + x.dataset.r + ' ? Sa lettre ne sera pas réutilisée.')) { etat.retirer.push(x.dataset.r); montrer(); } }; });
+    b.querySelectorAll('#pieces [data-n]').forEach(x => { x.onclick = () => { etat.nouvelles.splice(Number(x.dataset.n), 1); montrer(); }; });
+    const q = b.querySelector('[name=quantite]'), n = gardees.length + etat.nouvelles.length;
+    if (n) { q.readOnly = true; q.value = gardees.filter(p => !p.s).length + etat.nouvelles.length; q.title = 'Calculé d’après les pièces'; }
+    else if (q.readOnly) { q.readOnly = false; q.value = 0; }
+  };
+  b.querySelector('#f-pieces').onchange = async e => {
+    const fichiers = [...e.target.files]; e.target.value = '';
+    for (const f of fichiers) {
+      if (etat.nouvelles.length >= 12) { info('12 nouvelles pièces à la fois maximum : enregistre, puis ajoute les suivantes.', true); break; }
+      try { etat.nouvelles.push(await reduire(f, 1200)); } catch (err) { info(err.message, true); }
+    }
+    montrer();
+  };
+  montrer();
+  return etat;
+}
 function editerArticle(id) {
   const a = id ? article(id) : { disponibilite: 'en stock', visible: 'oui', quantite: '1' };
   const v = k => a[k] || (a[k] === 0 ? 0 : '');
@@ -385,8 +433,9 @@ function editerArticle(id) {
     champ('cout_fabrication', 'Coût de fabrication (€, privé)', v('cout_fabrication')) +     '<label id="l-tube">Tube en verre (profondeur)<select name="tube"><option value="10">10 cm</option><option value="12"' + (/12 ?cm de prof/.test(v('description')) ? ' selected' : '') + '>12 cm</option></select></label>' +
     '<button type="button" id="proposer">✨ Proposer un autre texte</button>' + champ('description', 'Description', v('description'), 'textarea'),
     'photo', v('photo').toString().split(/[\s,;]+/).filter(Boolean).join('\n'),
-    (c, photos) => { delete c.essence_choix; delete c.categorie_choix; delete c.tube; agir('article_sauver', { id: id || '', champs: c, photos: photos }); });
+    (c, photos) => { delete c.essence_choix; delete c.categorie_choix; delete c.tube; agir('article_sauver', { id: id || '', champs: c, photos: photos, pieces: zone.nouvelles, retirer_pieces: zone.retirer }); });
   aider($('#boite'), !id);
+  const zone = zonePieces($('#boite'), id, a);
 }
 function editerMarche(ref) {
   const m = D.marches.find(x => x.ref === ref) || { date: aujourdhui(), public: 'oui' };
@@ -528,7 +577,7 @@ const PAGES = {
     p.innerHTML = '<p class="soft">Pour les ventes qui ne passent pas par le site : marché, à la maison, cadeau.</p>' +
       '<div class="carte"><div class="grille"><label>Date<input id="v-date" type="date" value="' + esc(panier.date || aujourdhui()) + '"></label><label>Lieu<input id="v-lieu" list="lieux" value="' + esc(panier.lieu) + '" placeholder="Choisis ou écris"><datalist id="lieux">' + lieux.map(x => '<option value="' + esc(x) + '">').join('') + '</datalist></label></div>' +
       '<div class="boutons">' + ['liquide', 'banque', 'offert'].map(m => '<button data-a="mode" data-r="' + m + '" class="' + (panier.mode === m ? 'on' : '') + '">' + NOMS_MODE[m] + '</button>').join('') + '</div>' +
-      '<form id="f-num" style="display:flex;gap:8px;margin-top:12px"><input id="numero" inputmode="numeric" placeholder="N° de la création" aria-label="Numéro de la création" autocomplete="off"><button class="or" type="submit">Ajouter</button></form><div id="apercu" class="soft"></div></div>' +
+      '<form id="f-num" style="display:flex;gap:8px;margin-top:12px"><input id="numero" autocapitalize="characters" placeholder="N° (ex. 7 ou 18-B)" aria-label="Numéro de la création" autocomplete="off"><button class="or" type="submit">Ajouter</button></form><div id="apercu" class="soft"></div></div>' +
       '<div class="boutons" style="margin:0 0 12px"><button data-a="report">Reporter ma feuille</button><button data-a="imprimer">Imprimer la feuille vierge</button></div>' +
       (panier.lignes.length ? '<div class="carte defile"><table><tr><th>Création</th><th>Qté</th><th>Prix pièce</th><th>Payé</th><th></th></tr>' + panier.lignes.map((l, i) => {
         const a = article(l.id);
@@ -537,7 +586,7 @@ const PAGES = {
       }).join('') + '</table><p class="somme">Total ' + eur(total) + '</p><div class="boutons"><button class="vert" data-a="valider">Enregistrer ces ventes</button><button data-a="vider">Vider la liste</button></div></div>' : '<p class="soft">La liste est vide.</p>');
     $('#v-date').onchange = e => { panier.date = e.target.value; sauvePanier(true); };
     $('#v-lieu').onchange = e => { panier.lieu = e.target.value; sauvePanier(true); };
-    $('#numero').oninput = e => { const a = article(e.target.value); $('#apercu').textContent = a ? a.nom + ' · ' + eur(nombre(a.prix)) : ''; };
+    $('#numero').oninput = e => { const a = article(e.target.value); $('#apercu').textContent = a ? a.nom + ' · ' + eur(nombre(a.prix)) + (lirePieces(a).length ? ' · ajoute la lettre : ' + libres(a).map(p => p.l).join(', ') : '') : ''; };
     $('#f-num').onsubmit = e => { e.preventDefault(); const n = $('#numero').value.trim(); if (!n) return; const a = ajouterPanier(n, 1, panier.mode); if (a) { afficher(); info('Ajouté : ' + a.nom); $('#numero').focus(); } };
     p.querySelectorAll('tr[data-i] [data-c]').forEach(c => { c.onchange = () => {
       const l = panier.lignes[c.closest('tr').dataset.i], k = c.dataset.c;
@@ -577,7 +626,7 @@ const PAGES = {
   },
   articles(p) {
     p.innerHTML = '<div class="boutons" style="margin:0 0 12px"><button class="or" data-a="nouveau">+ Nouvelle création</button></div><input id="cherche" type="search" placeholder="Chercher un nom ou un numéro" aria-label="Chercher" style="margin-bottom:12px"><div id="liste">' +
-      parNumero().map(a => '<div class="carte article" data-t="' + esc((a.id + ' ' + a.nom + ' ' + a.categorie).toLowerCase()) + '">' + vignette(a.photo) + '<div><span class="num">' + esc(a.id) + '</span> <b>' + esc(a.nom) + '</b><br><span class="soft">' + eur(nombre(String(a.prix).replace(/[^\d.,]/g, ''))) + ' · ' + esc(a.disponibilite) + (a.disponibilite === 'en stock' && a.quantite !== '' ? ' : ' + esc(a.quantite) : '') + (a.visible === 'oui' ? '' : ' · masqué') + '</span></div><button data-a="modifier" data-r="' + esc(a.id) + '">Modifier</button></div>').join('') + '</div>';
+      parNumero().map(a => '<div class="carte article" data-t="' + esc((a.id + ' ' + a.nom + ' ' + a.categorie).toLowerCase()) + '">' + vignette(a.photo) + '<div><span class="num">' + esc(a.id) + '</span> <b>' + esc(a.nom) + '</b><br><span class="soft">' + eur(nombre(String(a.prix).replace(/[^\d.,]/g, ''))) + ' · ' + esc(a.disponibilite) + (a.disponibilite === 'en stock' && a.quantite !== '' ? ' : ' + esc(a.quantite) : '') + (lirePieces(a).length ? ' · pièces au choix : ' + (libres(a).map(p => p.l).join(', ') || 'plus aucune') : '') + (a.visible === 'oui' ? '' : ' · masqué') + '</span></div><button data-a="modifier" data-r="' + esc(a.id) + '">Modifier</button></div>').join('') + '</div>';
     $('#cherche').oninput = e => { const q = e.target.value.toLowerCase().trim(); p.querySelectorAll('[data-t]').forEach(c => { c.hidden = !c.dataset.t.includes(q); }); };
     brancher(p, { nouveau: () => editerArticle(), modifier: editerArticle });
   },

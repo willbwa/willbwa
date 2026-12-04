@@ -25,7 +25,15 @@ const aujourdhui = () => new Date().toLocaleDateString('sv-SE');
 const page = document.body.dataset.page;
 // Pendant le chargement : des cartes grises à la place du texte « Chargement… »
 if ($('#grille')) $('#grille').innerHTML = Array(4).fill('<article class="card sk"><span class="sk-img"></span><span class="sk-l"></span><span class="sk-l c"></span></article>').join('');
-const maxi = id => { const p = data.catalogue.find(x => String(x.id) === String(id)); return p && p.reste != null ? p.reste : 99; };
+// « 18-B » = la pièce B de la création n° 18, choisie sur sa photo. Renvoie null si elle n'est plus disponible.
+function article(cle) {
+  const [id, lettre] = String(cle).split('-'), p = data.catalogue.find(x => String(x.id) === id);
+  if (!p) return null;
+  if (!p.choix) return lettre ? null : p;
+  const piece = lettre && (p.pieces || []).find(x => x.l === lettre);
+  return piece ? Object.assign({}, p, { id: cle, nom: p.nom + ' – pièce ' + lettre, reste: 1, photo: piece.photo, choix: false }) : null;
+}
+const maxi = id => { const p = article(id); return p && p.reste != null ? p.reste : 99; };
 let data = { catalogue: [], marches: [], contact: {} }, filtre = 'Tout', sel = {}, com = {};
 try { sel = JSON.parse(localStorage.getItem('sel') || '{}'); com = JSON.parse(localStorage.getItem('com') || '{}'); } catch (e) {}
 const sauve = () => { try { localStorage.setItem('sel', JSON.stringify(sel)); localStorage.setItem('com', JSON.stringify(com)); } catch (e) {} };
@@ -68,15 +76,17 @@ document.body.insertAdjacentHTML('beforeend', `<footer><p>Par catégorie : <a hr
 
 /* ---------- Affichage ---------- */
 const etiquette = p => p.etat === 'reserve' ? '<span class="badge res">Réservé</span>' : p.etat === 'vendu' ? '<span class="badge ven">Vendu</span>' : p.reste === 1 ? '<span class="badge uni">Pièce unique</span>' : '';
-const vignette = (p, eager) => { const f = fotos(p); return '<button class="vignette" type="button" aria-label="Voir les photos de ' + esc(p.nom) + '">' +
+const toutesFotos = p => [...new Set(fotos(p).concat((p.pieces || []).map(x => x.photo)))];
+const vignette = (p, eager) => { const f = toutesFotos(p); return '<button class="vignette" type="button" aria-label="Voir les photos de ' + esc(p.nom) + '">' +
   (f.length ? '<img ' + (eager ? 'fetchpriority="high"' : 'loading="lazy"') + ' decoding="async" src="' + esc(img(f[0])) + '" alt="' + esc(p.nom) + '">' : '<span class="sansphoto">Photo à venir</span>') +
   etiquette(p) + (f.length > 1 ? '<span class="nbph">' + f.length + ' photos</span>' : '') + '</button>'; };
 const detail = p => [p.essence, p.dimensions].filter(Boolean).map(esc).join(' · ');
 const carte = (p, anc, i) => '<article class="card' + (p.etat === 'reserve' ? ' reserve' : '') + '" data-pid="' + esc(p.id) + '">' + vignette(p, i < 4) + '<div><h3>' + esc(p.nom) + '</h3>' +
   (detail(p) ? '<small><b>' + detail(p) + '</b></small>' : '') + (p.description ? '<small class="extrait">' + esc(p.description) + '</small>' : '') +
-  (anc ? '<a class="btn" href="projet.html?creation=' + encodeURIComponent(p.nom) + '">Je veux une création personnalisée</a>'
+  (anc ? '<a class="btn" href="projet.html?creation=' + encodeURIComponent(p.nom) + '">Je veux une création personnalisée</a></div></article>'
     : '<span class="prix">' + eur(p.prix) + '</span>' + (p.disponibilite === 'sur commande' ? '<small>Sur commande</small>' : p.reste > 1 ? '<small>Il en reste ' + p.reste + '</small>' : '') +
-      '<div class="actions-carte"><button class="btn" data-id="' + esc(p.id) + '"' + (p.etat === 'reserve' ? ' disabled>Déjà réservé' : p.disponibilite === 'épuisé' ? ' disabled>Épuisé' : '>Ajouter à ma sélection') + '</button><button class="btn alt" type="button" data-open="' + esc(p.id) + '">Voir la création</button></div>') + '</div></article>';
+      (p.choix && p.pieces.length ? '<div class="actions-carte"><button class="btn" type="button" data-open="' + esc(p.id) + '">Choisir ma pièce</button></div></div></article>' :
+      '<div class="actions-carte"><button class="btn" data-id="' + esc(p.id) + '"' + (p.etat === 'reserve' ? ' disabled>Déjà réservé' : p.disponibilite === 'épuisé' ? ' disabled>Épuisé' : '>Ajouter à ma sélection') + '</button><button class="btn alt" type="button" data-open="' + esc(p.id) + '">Voir la création</button></div></div></article>'));
 
 function liste(anc) {
   const motif = document.body.dataset.cat ? new RegExp(document.body.dataset.cat) : null;   // page d'une catégorie
@@ -182,22 +192,40 @@ function montrer(i) {
   $('#v-minis').querySelectorAll('.mini').forEach(b => { b.onclick = () => montrer(+b.dataset.k); });
 }
 function ouvrir(id, anc) {
-  const p = data.catalogue.find(x => String(x.id) === String(id)), f = p ? fotos(p) : [];
+  const p = data.catalogue.find(x => String(x.id) === String(id)), f = p ? toutesFotos(p) : [];
   if (!f.length) return;
+  const choix = !anc && p.choix && p.pieces.length > 0;
   suivreStatistique('article_consulte', p);
   const car = [['Essence', p.essence], ['Dimensions', p.dimensions], ['Finition', p.finition]].filter(x => x[1]).map(x => '<li><b>' + x[0] + ' :</b> ' + esc(x[1]) + '</li>').join('');
   const etat = p.etat === 'reserve' ? 'Cette pièce est réservée.' : p.etat === 'vendu' ? 'Cette pièce a été vendue.' : '';
   const info = esc(p.description) + (car ? '<ul class="car">' + car + '</ul>' : '') + (anc ? (etat ? '<br><b>' + etat + '</b>' : '')
     : '<br><b class="prix">' + eur(p.prix) + '</b>' + (p.reste === 1 ? ' · Pièce unique' : p.reste > 1 ? ' · Il en reste ' + p.reste : '') + (etat ? ' · <b>' + etat + '</b>' : ''));
-  const pied = anc ? '<a class="btn" href="projet.html?creation=' + encodeURIComponent(p.nom) + '">Je veux une création personnalisée</a>'
+  const pied = choix ? grillePieces(p) : anc ? '<a class="btn" href="projet.html?creation=' + encodeURIComponent(p.nom) + '">Je veux une création personnalisée</a>'
     : (p.etat === 'reserve' || p.disponibilite === 'épuisé') ? '' : (p.reste === 1 ? '' : '<input class="com" id="v-com" maxlength="200" placeholder="Précision (facultatif) : lequel veux-tu ? Décris-le ou donne son numéro" aria-label="Précision pour ' + esc(p.nom) + '" value="' + esc(com[id] || '') + '">') + '<button class="btn" id="v-ajout" type="button">Ajouter à ma sélection</button>';
   visu(p.nom, f, info, pied, 0);
+  if (choix) branchePieces(p, f);
   if ($('#v-ajout')) $('#v-ajout').onclick = () => {
     const v = $('#v-com') ? $('#v-com').value.trim() : '';
     if (v) com[id] = v;
     sel[id] = Math.min(maxi(id), (sel[id] || 0) + 1); suivreStatistique('ajout_selection', p); maj(); $('#visu').close();
     toast('« ' + p.nom + ' » ajouté à ta sélection.');
   };
+}
+function grillePieces(p) {
+  return '<p class="choix-titre"><b>Choisis la pièce qui te plaît.</b> Touche sa photo pour la voir en grand.</p><div class="choix">' + p.pieces.map(x => { const k = p.id + '-' + x.l;
+    return '<figure class="piece' + (sel[k] ? ' on' : '') + '"><button type="button" class="p-photo" data-voir="' + esc(x.photo) + '" aria-label="Voir la pièce ' + esc(x.l) + ' en grand"><img loading="lazy" src="' + esc(img(x.photo, 320)) + '" alt="Pièce ' + esc(x.l) + '"><b>' + esc(x.l) + '</b></button>' +
+      '<button type="button" class="p-choix" data-k="' + esc(k) + '" aria-pressed="' + !!sel[k] + '">' + (sel[k] ? '✓ Choisie' : 'Je choisis la ' + esc(x.l)) + '</button></figure>'; }).join('') +
+    '</div><button class="btn" type="button" id="v-selection">Voir ma sélection</button>';
+}
+function branchePieces(p, urls) {
+  const pied = $('#v-pied');
+  pied.querySelectorAll('[data-voir]').forEach(b => { b.onclick = () => { montrer(urls.indexOf(b.dataset.voir)); $('#visu').scrollTo({ top: 0, behavior: 'smooth' }); }; });
+  pied.querySelectorAll('[data-k]').forEach(b => { b.onclick = () => {
+    const k = b.dataset.k, l = k.split('-')[1];
+    if (sel[k]) { delete sel[k]; } else { sel[k] = 1; suivreStatistique('ajout_selection', p); }
+    b.textContent = sel[k] ? '✓ Choisie' : 'Je choisis la ' + l; b.setAttribute('aria-pressed', !!sel[k]); b.parentNode.classList.toggle('on', !!sel[k]); maj();
+  }; });
+  $('#v-selection').onclick = () => { if (!Object.keys(sel).length) { $('#v-selection').textContent = 'Choisis d’abord une pièce'; return; } $('#visu').close(); $('#dlg').showModal(); };
 }
 function branche(anc) {
   const g = $('#grille');
@@ -245,7 +273,7 @@ function toast(msg) {
 
 /* ---------- Sélection et réservation ---------- */
 function maj() {
-  const ids = Object.keys(sel).filter(id => data.catalogue.some(p => String(p.id) === id && p.disponibilite !== 'ancien' && p.disponibilite !== 'épuisé' && p.etat !== 'reserve') && sel[id] > 0);
+  const ids = Object.keys(sel).filter(id => { const p = article(id); return p && !p.choix && p.disponibilite !== 'ancien' && p.disponibilite !== 'épuisé' && p.etat !== 'reserve' && sel[id] > 0; });
   Object.keys(sel).forEach(k => { if (!ids.includes(k)) delete sel[k]; });
   ids.forEach(k => { sel[k] = Math.min(sel[k], maxi(k)); });
   Object.keys(com).forEach(k => { if (!ids.includes(k)) delete com[k]; });
@@ -254,7 +282,8 @@ function maj() {
   $('#nb').textContent = n; $('#fab').hidden = !n;
   let t = 0;
   $('#lignes').innerHTML = ids.map(id => {
-    const p = data.catalogue.find(x => String(x.id) === id); t += p.prix * sel[id];
+    const p = article(id); t += p.prix * sel[id];
+    if (id.includes('-')) return '<div class="art"><div class="ligne"><img class="p-mini" src="' + esc(img(p.photo, 120)) + '" alt=""><span>' + esc(p.nom) + '</span><button data-m="' + esc(id) + '" aria-label="Retirer ' + esc(p.nom) + '">✕</button><span>' + eur(p.prix) + '</span></div></div>';
     return '<div class="art"><div class="ligne"><span>' + esc(p.nom) + '</span><button data-m="' + esc(id) + '" aria-label="Retirer un">−</button><span>' + sel[id] + '</span><button data-p="' + esc(id) + '" aria-label="Ajouter un">+</button><span>' + eur(p.prix * sel[id]) + '</span></div><input class="com" data-c="' + esc(id) + '" maxlength="200" placeholder="Précision (facultatif) : lequel veux-tu ? Décris-le ou donne son numéro" aria-label="Précision pour ' + esc(p.nom) + '" value="' + esc(com[id] || '') + '"></div>';
   }).join('');
   $('#lignes').querySelectorAll('.com').forEach(i => { i.oninput = () => { com[i.dataset.c] = i.value; sauve(); }; });

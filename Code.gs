@@ -8,7 +8,7 @@ const DOSSIER_PHOTOS_SITE = 'Photo des articles';
 // Colonnes nécessaires dans chaque onglet. Les colonnes qui manquent sont ajoutées à droite :
 // aucune colonne existante n'est déplacée ni renommée.
 const ONGLETS = {
-  Catalogue: ['id', 'nom', 'categorie', 'description', 'prix', 'photo', 'disponibilite', 'visible', 'quantite', 'essence', 'dimensions', 'finition', 'ordre', 'cout_fabrication'],
+  Catalogue: ['id', 'nom', 'categorie', 'description', 'prix', 'photo', 'disponibilite', 'visible', 'quantite', 'essence', 'dimensions', 'finition', 'ordre', 'cout_fabrication', 'pieces'],
   Marches: ['date', 'lieu', 'horaires', 'remarque', 'public', 'photos', 'date_fin', 'ref'],
   Reservations: ['date_heure', 'client', 'email', 'telephone', 'remise', 'marche', 'adresse', 'articles', 'total', 'statut', 'note', 'ids_qte', 'stock_rendu', 'ref', 'stock_pris', 'paiement', 'total_paye', 'numero'],
   Ventes: ['date', 'creation', 'quantite', 'prix_unitaire', 'lieu', 'mode_paiement', 'note', 'ref', 'id_article', 'ref_commande', 'stock_pris', 'dispo_avant', 'lot'],
@@ -133,8 +133,27 @@ const oui_ = v => String(v).trim().toLowerCase() === 'oui';
 const bas_ = v => String(v == null ? '' : v).trim().toLowerCase();
 function etatCommande_(s) { s = bas_(s); return s.indexOf('annul') === 0 ? 'annulée' : s.indexOf('termin') === 0 || s.indexOf('remise') === 0 ? 'terminée' : 'en attente'; }
 
+/* ---------- Pièces à choisir sur photo : « 18-B » = pièce B de la création n° 18 ---------- */
+// Colonne « pieces » : [{ l: lettre, p: lien photo, s: '' (disponible), 'pris' ou 'retiree' }]
+// Une lettre n’est jamais réutilisée : les pièces retirées restent dans la liste.
+function pieces_(a) { try { const l = JSON.parse(a.pieces || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; } }
+const aPieces_ = a => pieces_(a).some(x => x.s !== 'retiree');
+const libres_ = a => pieces_(a).filter(x => !x.s);
+const base_ = id => String(id).split('-')[0];
+const lettreId_ = id => String(id).split('-')[1] || '';
+const lettre_ = i => (i < 26 ? '' : String.fromCharCode(64 + Math.floor(i / 26))) + String.fromCharCode(65 + i % 26);
+const nomPiece_ = (nom, l) => nom + (l ? ' – pièce ' + l : '');
+function photoPiece_(id) {   // petite photo de la pièce, pour le PDF
+  try {
+    const a = lire_('Catalogue').filter(x => String(x.id) === base_(id))[0], p = a && pieces_(a).filter(x => x.l === lettreId_(id))[0];
+    const m = p && String(p.p).match(/[-\w]{25,}/), b = m && DriveApp.getFileById(m[0]).getThumbnail();
+    return b ? '<br><img width="110" src="data:' + (b.getContentType() || 'image/png') + ';base64,' + Utilities.base64Encode(b.getBytes()) + '">' : '';
+  } catch (e) { console.error(e.message); return ''; }
+}
+
 // Stock d'un article : null = illimité (sur commande, ou colonne quantite vide)
 function reste_(p) {
+  if (aPieces_(p) && bas_(p.disponibilite) === 'en stock') return libres_(p).length;
   if (bas_(p.disponibilite) !== 'en stock' || p.quantite === '' || p.quantite == null) return null;
   const q = Number(p.quantite);
   return isNaN(q) ? 0 : Math.max(0, q);
@@ -144,7 +163,7 @@ function reservesActives_() {
   const out = {};
   lire_('Reservations').forEach(r => {
     if (!r.ids_qte || etatCommande_(r.statut) !== 'en attente') return;
-    paires_(r.ids_qte).forEach(p => { out[p.id] = (out[p.id] || 0) + p.q; });
+    paires_(r.ids_qte).forEach(p => { out[base_(p.id)] = (out[base_(p.id)] || 0) + p.q; });
   });
   return out;
 }
@@ -164,7 +183,9 @@ function donneesPubliques_() {
     }
     return { id: String(r.id), nom: r.nom, categorie: r.categorie, description: r.description,
       prix: dispo === 'ancien' ? 0 : Number(r.prix) || 0,   // pas de prix pour les anciennes créations
-      photo: r.photo, reste: reste, disponibilite: dispo, etat: etat,
+      photo: String(r.photo || '').trim() || pieces_(r).filter(x => x.s !== 'retiree').map(x => x.p).join('\n'),
+      choix: aPieces_(r) && dispo !== 'ancien', pieces: dispo === 'en stock' ? libres_(r).map(x => ({ l: x.l, photo: x.p })) : [],
+      reste: reste, disponibilite: dispo, etat: etat,
       essence: String(r.essence || ''), dimensions: String(r.dimensions || ''), finition: String(r.finition || ''),
       ordre: Number(r.ordre) || 0 };
   });
@@ -275,19 +296,28 @@ function detail_(r) {
     .map((m, i) => ({ id: ids[i] ? ids[i].id : '', q: Number(m[1]), nom: m[2], prix: Math.round(Number(m[3].replace(',', '.')) / Number(m[1]) * 100) / 100, com: m[4] || '' }));
 }
 // Retire des pièces du stock. Renvoie ce qui a réellement été retiré (pour pouvoir le remettre).
+function marquerPiece_(a, lettre, avant, apres) {
+  const l = pieces_(a.o), p = l.filter(x => x.l === lettre && x.s === avant)[0];
+  if (!p) return 0;
+  p.s = apres;
+  ecrire_('Catalogue', a.n, { pieces: JSON.stringify(l), quantite: l.filter(x => !x.s).length });
+  return 1;
+}
 function prendreStock_(id, q) {
-  const a = lignes_('Catalogue').filter(x => String(x.o.id) === String(id))[0];
-  if (!a) return 0;
-  if (bas_(a.o.disponibilite) !== 'en stock' || a.o.quantite === '' || isNaN(Number(a.o.quantite))) return 0;
+  const a = lignes_('Catalogue').filter(x => String(x.o.id) === base_(id))[0];
+  if (!a || bas_(a.o.disponibilite) !== 'en stock') return 0;
+  if (lettreId_(id)) return marquerPiece_(a, lettreId_(id), '', 'pris');
+  if (aPieces_(a.o) || a.o.quantite === '' || isNaN(Number(a.o.quantite))) return 0;
   const pris = Math.min(q, Math.max(0, Number(a.o.quantite)));
   if (pris) ecrire_('Catalogue', a.n, { quantite: Number(a.o.quantite) - pris });
   return pris;
 }
 function rendreStock_(id, q, dispoAvant) {
-  const a = lignes_('Catalogue').filter(x => String(x.o.id) === String(id))[0];
+  const a = lignes_('Catalogue').filter(x => String(x.o.id) === base_(id))[0];
   if (!a) return;
+  if (lettreId_(id)) { if (q) marquerPiece_(a, lettreId_(id), 'pris', ''); q = 0; }
   const champs = {};
-  if (q && a.o.quantite !== '' && !isNaN(Number(a.o.quantite))) champs.quantite = Number(a.o.quantite) + q;
+  if (q && !aPieces_(a.o) && a.o.quantite !== '' && !isNaN(Number(a.o.quantite))) champs.quantite = Number(a.o.quantite) + q;
   if (dispoAvant) champs.disponibilite = dispoAvant;
   if (Object.keys(champs).length) ecrire_('Catalogue', a.n, champs);
 }
@@ -314,15 +344,19 @@ function reservation_(d, email) {
   const cat = {}; lire_('Catalogue').filter(r => oui_(r.visible)).forEach(r => { cat[String(r.id)] = r; });
   const demandes = {};
   (d.articles || []).slice(0, 40).forEach(a => {
-    const id = String(a.id), q = Number(a.quantite);
-    if (!cat[id] || ['ancien', 'épuisé'].indexOf(bas_(cat[id].disponibilite)) >= 0 || !Number.isInteger(q) || q < 1 || q > 99) throw new Error('Article invalide dans la sélection.');
+    const id = String(a.id), q = Number(a.quantite), p = cat[base_(id)];
+    if (!/^[^-:;]+(-[A-Z]{1,2})?$/.test(id) || !p || ['ancien', 'épuisé'].indexOf(bas_(p.disponibilite)) >= 0 || !Number.isInteger(q) || q < 1 || q > 99) throw new Error('Article invalide dans la sélection.');
     if (!demandes[id]) demandes[id] = { q: 0, com: net_(a.commentaire, 200).replace(/\s+/g, ' ') };
     demandes[id].q += q;
   });
   const lignes = Object.keys(demandes).map(id => {
-    const p = cat[id], q = demandes[id].q, reste = reste_(p);
-    if (reste !== null && q > reste) throw new Error(reste === 0 ? '« ' + p.nom + ' » n’est plus disponible.' : 'Il ne reste que ' + reste + ' × « ' + p.nom + ' ».');
-    return { id: id, nom: p.nom, q: q, prix: Number(p.prix) || 0, com: demandes[id].com };   // le prix vient du Sheet, jamais du navigateur
+    const p = cat[base_(id)], q = demandes[id].q, reste = reste_(p), lettre = lettreId_(id);
+    if (aPieces_(p)) {
+      if (!lettre) throw new Error('Choisis ta pièce sur la photo pour « ' + p.nom + ' » (actualise la page).');
+      if (q > 1 || bas_(p.disponibilite) !== 'en stock' || !libres_(p).some(x => x.l === lettre)) throw new Error('« ' + nomPiece_(p.nom, lettre) + ' » n’est plus disponible.');
+    } else if (lettre) throw new Error('Actualise la page puis refais ta sélection.');
+    else if (reste !== null && q > reste) throw new Error(reste === 0 ? '« ' + p.nom + ' » n’est plus disponible.' : 'Il ne reste que ' + reste + ' × « ' + p.nom + ' ».');
+    return { id: id, nom: nomPiece_(p.nom, lettre), q: q, prix: Number(p.prix) || 0, com: demandes[id].com };   // le prix vient du Sheet, jamais du navigateur
   });
   if (!lignes.length) throw new Error('Ta sélection est vide.');
   const marche = remise === 'marche' ? net_(d.marche, 120) : '', adresse = remise === 'envoi' ? net_(d.adresse, 250) : '';
@@ -397,7 +431,7 @@ function reservationPdf_(r) {
   const th = (t, al, w) => '<th style="' + bord + 'padding:8px;background:#efe3cf;font-size:12px;text-align:' + (al || 'left') + ';width:' + (w || 'auto') + '">' + t + '</th>';
   const td = (t, al, st) => '<td style="' + bord + 'padding:10px 8px;font-size:14px;vertical-align:top;text-align:' + (al || 'left') + ';' + (st || '') + '">' + t + '</td>';
   const lig = r.lignes.map(l => '<tr>' + td('&#9744;', 'center', 'font-size:20px;') + td('<b>' + e(l.id) + '</b>', 'center') +
-    td('<b>' + e(l.nom) + '</b>' + (l.com ? '<br><span style="font-size:13px">Précision : <b>' + e(l.com) + '</b></span>' : '')) +
+    td('<b>' + e(l.nom) + '</b>' + (l.com ? '<br><span style="font-size:13px">Précision : <b>' + e(l.com) + '</b></span>' : '') + (lettreId_(l.id) ? photoPiece_(l.id) : '')) +
     td('<b>' + l.q + '</b>', 'center') + td(eur(l.prix), 'right') + td(eur(l.q * l.prix), 'right') + '</tr>').join('');
   const info = (a, b) => b ? '<tr><td style="padding:3px 12px 3px 0;font-size:13px;color:#6F5A45;vertical-align:top;white-space:nowrap">' + a + '</td><td style="padding:3px 0;font-size:14px"><b>' + e(b) + '</b></td></tr>' : '';
   const titre = t => '<div style="font-size:12px;font-weight:bold;text-transform:uppercase;color:#6B3D1C;border-bottom:2px solid #6B3D1C;padding-bottom:4px;margin:22px 0 8px">' + t + '</div>';
@@ -409,7 +443,7 @@ function reservationPdf_(r) {
     titre('Remise') + '<div style="font-size:18px;font-weight:bold">' + e(r.remise) + '</div><table style="border-collapse:collapse">' + info('Marché', r.marche) + info('Adresse d’envoi', r.adresse) + '</table>' +
     (r.note ? titre('Message du client') + '<div style="font-size:14px;' + bord + 'padding:10px">' + e(r.note) + '</div>' : '') +
     titre('Articles à préparer (' + qte + ')') +
-    '<table style="width:100%;border-collapse:collapse"><tr>' + th('Prêt', 'center', '36px') + th('N°', 'center', '36px') + th('Article') + th('Qté', 'center', '36px') + th('Prix', 'right', '70px') + th('Total', 'right', '80px') + '</tr>' + lig + '</table>' +
+    '<table style="width:100%;border-collapse:collapse"><tr>' + th('Prêt', 'center', '36px') + th('N°', 'center', '46px') + th('Article') + th('Qté', 'center', '36px') + th('Prix', 'right', '70px') + th('Total', 'right', '80px') + '</tr>' + lig + '</table>' +
     '<div style="text-align:right;font-size:20px;font-weight:bold;margin-top:12px">Total : ' + eur(total) + '</div>' +
     titre('Suivi') + '<div style="font-size:14px;line-height:2.4">' + case_('Client contacté') + case_('Remis ou envoyé') + '<br>Payé : ' + case_('Liquide') + case_('Virement') + '<br>Remarques :</div>' +
     '<div style="border-bottom:1px solid #bba888;height:28px"></div><div style="border-bottom:1px solid #bba888;height:28px"></div></body>';
@@ -594,7 +628,7 @@ function adminDonnees_() {
     const o = { ref: p.ref, date: heure(p.date_heure), statut: /^(termin|accept)/.test(bas_(p.statut)) ? 'terminé' : bas_(p.statut).indexOf('refus') === 0 ? 'refusé' : 'en attente' };
     ['type', 'creation', 'prenom', 'email', 'projet', 'usage', 'modification', 'description', 'dimensions', 'bois', 'budget', 'photos'].forEach(k => { o[k] = t(p[k]); }); return o;
   }).reverse();
-  return { commandes: commandes, articles: articles, ventes: ventes.reverse(), depenses: depenses.reverse(), transferts: transferts.reverse(), entrees: entrees.reverse(), argent: argent,
+  return { version: 3, commandes: commandes, articles: articles, ventes: ventes.reverse(), depenses: depenses.reverse(), transferts: transferts.reverse(), entrees: entrees.reverse(), argent: argent,
     stats: stats, marches: marches, messages: messages, projets: projets,
     fiches: lire_('Fiches').map(f => ({ ref: f.ref, nom: t(f.nom), titre: t(f.titre), texte: t(f.texte), essence: t(f.essence), format: t(f.format) })),
     contact: contactFiche_() };
@@ -641,8 +675,8 @@ function libererStock_(c) {   // remet en stock les pièces d'une commande, une 
   ecrire_('Reservations', c.n, { stock_rendu: 'oui' });
 }
 // Photos envoyées depuis l'espace privé : enregistrées dans le Drive et visibles par lien
-function enregistrerPhotos_(photos, prefixe) {
-  const liste = Array.isArray(photos) ? photos.slice(0, 6) : [];
+function enregistrerPhotos_(photos, prefixe, max) {
+  const liste = Array.isArray(photos) ? photos.slice(0, max || 6) : [];
   if (!liste.length) return [];
   const it = DriveApp.getFoldersByName(DOSSIER_PHOTOS_SITE), dossier = it.hasNext() ? it.next() : DriveApp.createFolder(DOSSIER_PHOTOS_SITE);
   return liste.map((p, i) => {
@@ -688,17 +722,18 @@ const ACTIONS = {
     if (lire_('Ventes').some(v => String(v.lot) === lot)) return 'Ces ventes étaient déjà enregistrées.';
     const cat = {}; lire_('Catalogue').forEach(a => { if (String(a.nom).trim()) cat[String(a.id)] = a; });
     const lignes = (Array.isArray(d.lignes) ? d.lignes : []).slice(0, 150).map(l => {   // tout est vérifié avant la première écriture
-      const a = cat[String(l.id)], q = Number(l.quantite);
-      if (!a) throw new Error('Aucun article avec le numéro ' + net_(l.id, 20) + '.');
+      const a = cat[base_(l.id)], q = Number(l.quantite), lettre = lettreId_(l.id);
+      if (!a || !/^[^-:;]+(-[A-Z]{1,2})?$/.test(String(l.id))) throw new Error('Aucun article avec le numéro ' + net_(l.id, 20) + '.');
       if (!Number.isInteger(q) || q < 1 || q > 999) throw new Error('Quantité invalide pour ' + a.nom + '.');
+      if (aPieces_(a) ? !lettre || q > 1 || !libres_(a).some(x => x.l === lettre) : lettre) throw new Error('Vérifie la lettre de la pièce pour le n° ' + base_(l.id) + ' (' + a.nom + ').');
       const prix = montant_(l.prix, a.nom);
-      return { id: String(l.id), nom: a.nom, q: q, prix: prix, mode: mode_(l.paiement, prix) };
+      return { id: String(l.id), nom: nomPiece_(a.nom, lettre), q: q, prix: prix, mode: mode_(l.paiement, prix) };
     });
     if (!lignes.length) throw new Error('Aucune vente à enregistrer.');
     const demande = {};
     lignes.forEach(l => { demande[l.id] = (demande[l.id] || 0) + l.q; });
     Object.keys(demande).forEach(id => {
-      const a = cat[id], etat = bas_(a.disponibilite), reste = reste_(a);
+      const a = cat[base_(id)], etat = bas_(a.disponibilite), reste = lettreId_(id) ? (etat === 'en stock' ? 1 : 0) : reste_(a);
       if (etat === 'épuisé' || etat === 'ancien' || (reste !== null && demande[id] > reste)) throw new Error('Pas assez de stock pour le n° ' + id + ' (' + a.nom + ').');
     });
     lignes.forEach(l => {
@@ -751,6 +786,14 @@ const ACTIONS = {
     if (d.id && !x) throw new Error('Article introuvable : actualise la page.');
     const liens = String(c.photo || '').split(/[\s,;]+/).filter(u => /^https:\/\//.test(u)).concat(enregistrerPhotos_(d.photos, 'article'));
     v.photo = liens.join('\n');
+    const pieces = x ? pieces_(x.o) : [];
+    (Array.isArray(d.retirer_pieces) ? d.retirer_pieces : []).forEach(l => pieces.forEach(p => { if (p.l === l && !p.s) p.s = 'retiree'; }));
+    enregistrerPhotos_(d.pieces, 'piece', 12).forEach(u => pieces.push({ l: lettre_(pieces.length), p: u, s: '' }));
+    v.pieces = pieces.length ? JSON.stringify(pieces) : '';
+    if (pieces.some(p => p.s !== 'retiree')) {   // le stock = le nombre de pièces encore disponibles
+      v.quantite = pieces.filter(p => !p.s).length;
+      if (v.disponibilite === 'sur commande') v.disponibilite = 'en stock';
+    }
     if (x) { ecrire_('Catalogue', x.n, v); return 'Article enregistré.'; }
     // Nouvel article : on prend le premier numéro libre déjà préparé dans la feuille, sinon le suivant
     const libre = tous.filter(a => String(a.o.id).trim() !== '' && !String(a.o.nom).trim()).sort((a, b) => Number(a.o.id) - Number(b.o.id))[0];
