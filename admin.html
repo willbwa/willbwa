@@ -48,7 +48,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 #info{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);max-width:94vw;width:max-content;padding:12px 18px;border-radius:12px;background:var(--ink);color:#fff;font-weight:600;z-index:9}
 #info.erreur{background:var(--non)}
 #connexion{max-width:380px;margin:12vh auto;text-align:center}#connexion form{display:grid;gap:12px;text-align:left}
-.defile{overflow-x:auto}.detail td:first-child{width:46px}
+.defile{overflow-x:auto}#photos{display:flex;flex-wrap:wrap;gap:10px}#photos figure{margin:0;width:130px;text-align:center}#photos img,#photos .sans{width:130px;height:130px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:8px}#photos figcaption{display:flex;gap:4px;justify-content:space-between;align-items:center;margin-top:4px;font-size:13px}#photos button{padding:5px 8px;font-size:13px}.detail td:first-child{width:46px}
 #impression{display:none}
 @media print{
   body{background:#fff;color:#000}body>*:not(#impression){display:none!important}#impression{display:block}
@@ -198,30 +198,44 @@ async function telechargerPdf(ref) {
 /* ---------- Vendre (marché) ---------- */
 const article = id => D.articles.find(a => a.id === String(id).trim());
 function sauvePanier(change) { if (change || !panier.lot) panier.lot = 'l' + Date.now() + Math.random().toString(36).slice(2, 7); memoire.mettre('wb_panier', panier); }
+// Nombre de pièces qu'on peut vendre : null = pas de limite (sur commande, ou quantité vide)
+function dispo(a) {
+  if (a.disponibilite === 'ancien' || a.disponibilite === 'épuisé') return 0;
+  if (a.disponibilite !== 'en stock' || a.quantite === '') return null;
+  return Math.max(0, Number(a.quantite) || 0);
+}
+const dansPanier = (id, saufLigne) => panier.lignes.reduce((s, l) => s + (l.id === id && l !== saufLigne ? l.quantite : 0), 0);
 function ajouterPanier(id, q, mode) {
   const a = article(id);
   if (!a) { info('Aucun article avec le numéro ' + id + '.', true); return false; }
+  const max = dispo(a);
+  if (max !== null && dansPanier(a.id) + q > max) { info(max === 0 ? a.nom + ' n’est pas disponible.' : 'Il n’y a que ' + max + ' × ' + a.nom + ' en stock.', true); return false; }
   const prix = mode === 'offert' ? 0 : nombre(a.prix) || 0;
   const l = panier.lignes.find(x => x.id === a.id && x.paiement === mode && nombre(x.prix) === prix);
   if (l) l.quantite += q; else panier.lignes.unshift({ id: a.id, quantite: q, prix: prix, paiement: mode });
   sauvePanier(true); return a;
 }
 const parNumero = () => D.articles.slice().sort((a, b) => Number(a.id) - Number(b.id));
+const aVendre = () => parNumero().filter(a => dispo(a) !== 0);
+// Une case par pièce en stock, groupées par 5 (5 cases pour les articles sans limite)
+const cases = a => { const n = dispo(a) === null ? 5 : dispo(a); return Array.from({ length: Math.ceil(n / 5) }, (x, i) => '☐'.repeat(Math.min(5, n - 5 * i))).join('<br>'); };
 function feuillePapier() {
-  const l = parNumero().filter(a => a.disponibilite !== 'ancien');
-  $('#impression').innerHTML = '<h2 style="margin:0 0 4px">Willbwa · Ventes du marché</h2><p style="margin:0 0 8px">Lieu : ______________________ &nbsp; Date : ____________ &nbsp; (une croix par pièce vendue)</p>' +
-    '<table><tr><th>N°</th><th>Article</th><th class="d">Prix</th><th>Liquide</th><th>Virement</th></tr>' +
-    l.map(a => '<tr><td><b>' + esc(a.id) + '</b></td><td>' + esc(a.nom) + '</td><td class="d">' + eur(nombre(a.prix)) + '</td><td class="cases">☐☐☐☐☐</td><td class="cases">☐☐☐☐☐</td></tr>').join('') +
+  $('#impression').innerHTML = '<h2 style="margin:0 0 4px">Willbwa · Ventes du marché</h2><p style="margin:0 0 8px">Lieu : ______________________ &nbsp; Date : ____________<br>Une croix par pièce vendue, dans la colonne du paiement.</p>' +
+    '<table><tr><th>N°</th><th>Article</th><th>Stock</th><th class="d">Prix</th><th>Liquide</th><th>Virement</th></tr>' +
+    aVendre().map(a => '<tr><td><b>' + esc(a.id) + '</b></td><td>' + esc(a.nom) + '</td><td>' + (dispo(a) === null ? '—' : dispo(a)) + '</td><td class="d">' + eur(nombre(a.prix)) + '</td><td class="cases">' + cases(a) + '</td><td class="cases">' + cases(a) + '</td></tr>').join('') +
     '</table><p>Prix spéciaux / remarques :</p>';
   print();
 }
 function reporterFeuille() {
-  const l = parNumero().filter(a => a.disponibilite !== 'ancien');
-  const b = ouvrirBoite('<h2 style="margin-top:0">Reporter ma feuille</h2><p class="soft">Note le nombre de croix pour chaque article.</p><div class="defile"><table><tr><th>N°</th><th>Article</th><th>Liquide</th><th>Virement</th></tr>' +
-    l.map(a => '<tr data-id="' + esc(a.id) + '"><td><span class="num">' + esc(a.id) + '</span></td><td>' + esc(a.nom) + '</td><td><input class="court" data-m="liquide" type="number" min="0" inputmode="numeric"></td><td><input class="court" data-m="banque" type="number" min="0" inputmode="numeric"></td></tr>').join('') +
+  const entree = (a, m) => '<input class="court" data-m="' + m + '" type="number" min="0"' + (dispo(a) === null ? '' : ' max="' + dispo(a) + '"') + ' inputmode="numeric" aria-label="' + NOMS_MODE[m] + ' ' + esc(a.nom) + '">';
+  const b = ouvrirBoite('<h2 style="margin-top:0">Reporter ma feuille</h2><p class="soft">Note le nombre de croix pour chaque article.</p><div class="defile"><table><tr><th>N°</th><th>Article (stock)</th><th>Liquide</th><th>Virement</th></tr>' +
+    aVendre().map(a => '<tr data-id="' + esc(a.id) + '"><td><span class="num">' + esc(a.id) + '</span></td><td>' + esc(a.nom) + (dispo(a) === null ? '' : ' <span class="soft">(' + dispo(a) + ')</span>') + '</td><td>' + entree(a, 'liquide') + '</td><td>' + entree(a, 'banque') + '</td></tr>').join('') +
     '</table></div><div class="boutons"><button class="vert" id="ok-report">Ajouter à la liste</button><button data-fermer>Retour</button></div>');
   b.querySelector('#ok-report').onclick = () => {
-    b.querySelectorAll('tr[data-id]').forEach(tr => tr.querySelectorAll('input').forEach(i => { const q = parseInt(i.value, 10); if (q > 0) ajouterPanier(tr.dataset.id, q, i.dataset.m); }));
+    const saisies = [...b.querySelectorAll('tr[data-id]')].map(tr => ({ a: article(tr.dataset.id), q: [...tr.querySelectorAll('input')].map(i => ({ m: i.dataset.m, n: Math.max(0, parseInt(i.value, 10) || 0) })) }));
+    const trop = saisies.find(x => dispo(x.a) !== null && dansPanier(x.a.id) + x.q.reduce((s, y) => s + y.n, 0) > dispo(x.a));
+    if (trop) return info('Trop de pièces pour le n° ' + trop.a.id + ' (' + trop.a.nom + ') : stock ' + dispo(trop.a) + '.', true);
+    saisies.forEach(x => x.q.forEach(y => { if (y.n) ajouterPanier(x.a.id, y.n, y.m); }));
     b.close(); afficher(); info('Vérifie la liste puis enregistre.');
   };
 }
@@ -241,24 +255,40 @@ function reduire(fichier) {
   });
 }
 function editer(titre, champs, champPhotos, liens, envoyer) {
-  const b = ouvrirBoite('<h2 style="margin-top:0">' + titre + '</h2><form><div class="grille">' + champs +
-    '<label style="grid-column:1/-1">Ajouter des photos<input type="file" accept="image/*" multiple></label>' +
-    champ(champPhotos, 'Liens des photos actuelles (efface une ligne pour retirer la photo)', liens, 'textarea') +
-    '</div><div class="boutons"><button class="vert" type="submit">Enregistrer</button><button type="button" data-fermer>Retour</button></div></form>');
-  b.querySelector('form').onsubmit = async e => {
+  let anciennes = liens.split(/[\s,;]+/).filter(Boolean), nouvelles = [];
+  const b = ouvrirBoite('<h2 style="margin-top:0">' + titre + '</h2><form><h3>Photos</h3><div id="photos"></div>' +
+    '<label class="btn or" style="display:block;text-align:center;margin:8px 0 16px">📷 Ajouter des photos<input id="fichiers" type="file" accept="image/*" multiple hidden></label>' +
+    '<div class="grille">' + champs + '</div><div class="boutons"><button class="vert" type="submit">Enregistrer</button><button type="button" data-fermer>Retour</button></div></form>');
+  const montrer = () => {
+    const tuile = (img, i, type) => '<figure>' + img + '<figcaption>' + (type === 'a' ? (i ? '<button type="button" data-p="' + i + '">Mettre en 1re</button>' : '<b>1re photo</b>') : '<span class="soft">nouvelle</span>') + '<button type="button" class="rouge" data-x="' + type + i + '" aria-label="Retirer la photo">✕</button></figcaption></figure>';
+    const z = b.querySelector('#photos');
+    z.innerHTML = anciennes.map((u, i) => tuile(vignette(u), i, 'a')).join('') + nouvelles.map((u, i) => tuile('<img alt="" src="' + u + '">', i, 'n')).join('') || '<p class="soft">Pas encore de photo.</p>';
+    z.querySelectorAll('[data-p]').forEach(x => { x.onclick = () => { anciennes.unshift(anciennes.splice(Number(x.dataset.p), 1)[0]); montrer(); }; });
+    z.querySelectorAll('[data-x]').forEach(x => { x.onclick = () => { (x.dataset.x[0] === 'a' ? anciennes : nouvelles).splice(Number(x.dataset.x.slice(1)), 1); montrer(); }; });
+  };
+  montrer();
+  b.querySelector('#fichiers').onchange = async e => {
+    const fichiers = [...e.target.files]; e.target.value = '';
+    for (const f of fichiers) {
+      if (nouvelles.length >= 6) { info('6 nouvelles photos à la fois maximum : enregistre, puis ajoute les suivantes.', true); break; }
+      try { nouvelles.push(await reduire(f)); } catch (err) { info(err.message, true); }
+    }
+    montrer();
+  };
+  b.querySelector('form').onsubmit = e => {
     e.preventDefault();
-    const f = e.target, fichiers = [...f.querySelector('[type=file]').files];
-    if (fichiers.length > 6) return info('6 photos à la fois maximum.', true);
-    try { envoyer(Object.fromEntries(new FormData(f)), await Promise.all(fichiers.map(reduire))); } catch (err) { info(err.message, true); }
+    const c = Object.fromEntries(new FormData(e.target)); c[champPhotos] = anciennes.join('\n');
+    envoyer(c, nouvelles);
   };
 }
+
 // La feuille n’accepte que ces catégories (liste déroulante de l’onglet Catalogue)
 const CATEGORIES = ['Porte-clés', 'Porte-clés sifflet', 'Bougeoir', 'Décapsuleur', 'Décapsuleur avec colorette', 'Bouchon de vin', 'Vase', 'Lampe', 'Pot à crayons', 'Stylo'];
 const categories = () => [...new Set(CATEGORIES.concat(D.articles.map(a => a.categorie).filter(Boolean)))];
 function editerArticle(id) {
   const a = id ? article(id) : { disponibilite: 'en stock', visible: 'oui', quantite: '1' };
   const v = k => a[k] || (a[k] === 0 ? 0 : '');
-  editer(id ? 'Article n° ' + esc(id) : 'Nouvel article',
+  editer(id ? 'Article n° ' + esc(id) : 'Nouvel article (numéro automatique)',
     champ('nom', 'Nom', v('nom')) + champ('categorie', 'Catégorie', v('categorie'), 'select', [['', '—']].concat(categories().map(c => [c, c]))) + champ('prix', 'Prix (€)', v('prix').toString().replace(/[^\d.,]/g, '')) + champ('quantite', 'Quantité en stock', v('quantite'), 'number') +
     champ('disponibilite', 'Disponibilité', v('disponibilite'), 'select', [['en stock', 'En stock'], ['sur commande', 'Sur commande'], ['épuisé', 'Épuisé'], ['ancien', 'Ancienne création']]) +
     champ('visible', 'Visible sur le site', v('visible'), 'select', [['oui', 'Oui'], ['non', 'Non']]) +
@@ -311,6 +341,7 @@ const PAGES = {
     p.querySelectorAll('tr[data-i] [data-c]').forEach(c => { c.onchange = () => {
       const l = panier.lignes[c.closest('tr').dataset.i], k = c.dataset.c;
       l[k] = k === 'quantite' ? Math.max(1, parseInt(c.value, 10) || 1) : c.value;
+      if (k === 'quantite') { const a = article(l.id), max = a ? dispo(a) : null; if (max !== null && l.quantite + dansPanier(l.id, l) > max) { l.quantite = Math.max(1, max - dansPanier(l.id, l)); info('Stock disponible : ' + max + '.', true); } }
       if (k === 'paiement') { const a = article(l.id); l.prix = c.value === 'offert' ? 0 : nombre(l.prix) || nombre(a && a.prix) || 0; }
       sauvePanier(true); afficher();
     }; });
@@ -328,17 +359,19 @@ const PAGES = {
     const bloc = (t, v) => '<div class="carte" style="margin:0"><div class="soft">' + t + '</div><div class="somme">' + eur(v) + '</div></div>';
     p.innerHTML = '<div class="grille">' + bloc('Liquide', a.liquide) + bloc('Banque', a.banque) + bloc('Total (liquide + banque)', a.liquide + a.banque) + '</div>' +
       '<p class="soft">Ventes : ' + eur(a.ventes) + ' · Dépenses : ' + eur(a.depenses) + (a.inconnu ? ' · ' + eur(a.inconnu) + ' de ventes sans portefeuille indiqué' : '') + '</p>' +
+      '<h2>Ajouter de l’argent (hors ventes)</h2><form id="f-en" class="carte grille"><label>C’est quoi ?<select name="genre"><option>Argent de départ</option><option>Don</option><option>Autre</option></select></label><label>Montant (€)<input name="montant" inputmode="decimal" required></label><label>Où ?<select name="paiement"><option value="liquide">Liquide</option><option value="banque">Banque</option></select></label><label>Détail (facultatif)<input name="description"></label><label>Date<input name="date" type="date" value="' + aujourdhui() + '"></label><button class="or" type="submit">Ajouter</button></form>' +
       '<h2>Ajouter une dépense</h2><form id="f-dep" class="carte grille"><label>Description<input name="description" required></label><label>Montant (€)<input name="montant" inputmode="decimal" required></label><label>Payé avec<select name="paiement"><option value="liquide">Liquide</option><option value="banque">Banque</option></select></label><label>Date<input name="date" type="date" value="' + aujourdhui() + '"></label><button class="or" type="submit">Ajouter</button></form>' +
       '<h2>Déplacer de l’argent</h2><form id="f-tr" class="carte grille"><label>Sens<select name="de"><option value="liquide">Liquide vers banque</option><option value="banque">Banque vers liquide</option></select></label><label>Montant (€)<input name="montant" inputmode="decimal" required></label><label>Date<input name="date" type="date" value="' + aujourdhui() + '"></label><button class="or" type="submit">Déplacer</button></form>' +
-      '<h2>Ventes (' + D.ventes.length + ')</h2><div class="carte defile"><table>' + (D.ventes.map(v => '<tr><td>' + esc(dateFr(v.date)) + '</td><td>' + v.quantite + ' × ' + esc(v.creation) + '<br><span class="soft">' + esc(v.lieu) + '</span></td><td class="d">' + eur(v.quantite * v.prix) + '<br><span class="soft">' + (v.mode ? NOMS_MODE[v.mode] : v.prix ? '?' : 'Offert') + '</span></td><td class="d">' + (v.commande ? '<span class="soft">commande</span>' : '<button class="rouge" data-a="vente" data-r="' + esc(v.ref) + '" aria-label="Supprimer">✕</button>') + '</td></tr>').join('') || '<tr><td>Aucune vente.</td></tr>') + '</table></div>' +
-      '<h2>Dépenses et déplacements</h2><div class="carte defile"><table>' + (D.depenses.map(v => '<tr><td>' + esc(dateFr(v.date)) + '</td><td>' + esc(v.description) + '</td><td class="d">− ' + eur(v.montant) + '<br><span class="soft">' + (NOMS_MODE[v.mode] === 'Virement' ? 'Banque' : v.mode ? 'Liquide' : '?') + '</span></td><td class="d"><button class="rouge" data-a="dep" data-r="' + esc(v.ref) + '" aria-label="Supprimer">✕</button></td></tr>').join('') +
+      '<h2>Ventes (' + D.ventes.length + ')</h2><div class="carte defile"><table>' + (D.ventes.map(v => '<tr><td>' + esc(dateFr(v.date)) + '</td><td>' + v.quantite + ' × ' + esc(v.creation) + '<br><span class="soft">' + esc(v.lieu) + '</span></td><td class="d">' + eur(v.quantite * v.prix) + '<br><span class="soft">' + (v.mode ? NOMS_MODE[v.mode] : v.prix ? '?' : 'Offert') + '</span></td><td class="d">' + '<button class="rouge" data-a="' + (v.commande ? 'vcmd" data-r="' + esc(v.commande) : 'vente" data-r="' + esc(v.ref)) + '" aria-label="Supprimer">✕</button>' + (v.commande ? '<br><span class="soft">commande</span>' : '') + '</td></tr>').join('') || '<tr><td>Aucune vente.</td></tr>') + '</table></div>' +
+      '<h2>Argent ajouté, dépenses et déplacements</h2><div class="carte defile"><table>' + ((D.entrees || []).map(v => '<tr><td>' + esc(dateFr(v.date)) + '</td><td>' + esc(v.note) + '</td><td class="d">+ ' + eur(v.montant) + '<br><span class="soft">' + (v.vers === 'banque' ? 'Banque' : 'Liquide') + '</span></td><td class="d"><button class="rouge" data-a="tr" data-r="' + esc(v.ref) + '" aria-label="Supprimer">✕</button></td></tr>').join('') + D.depenses.map(v => '<tr><td>' + esc(dateFr(v.date)) + '</td><td>' + esc(v.description) + '</td><td class="d">− ' + eur(v.montant) + '<br><span class="soft">' + (NOMS_MODE[v.mode] === 'Virement' ? 'Banque' : v.mode ? 'Liquide' : '?') + '</span></td><td class="d"><button class="rouge" data-a="dep" data-r="' + esc(v.ref) + '" aria-label="Supprimer">✕</button></td></tr>').join('') +
         D.transferts.map(v => '<tr><td>' + esc(dateFr(v.date)) + '</td><td>' + (v.de === 'liquide' ? 'Liquide vers banque' : 'Banque vers liquide') + '</td><td class="d">' + eur(v.montant) + '</td><td class="d"><button class="rouge" data-a="tr" data-r="' + esc(v.ref) + '" aria-label="Supprimer">✕</button></td></tr>').join('') || '<tr><td>Rien pour le moment.</td></tr>') + '</table></div>';
     const form = (id, action) => { $(id).onsubmit = e => { e.preventDefault(); agir(action, Object.fromEntries(new FormData(e.target))); }; };
-    form('#f-dep', 'depense_ajouter'); form('#f-tr', 'transfert_ajouter');
+    form('#f-en', 'entree_ajouter'); form('#f-dep', 'depense_ajouter'); form('#f-tr', 'transfert_ajouter');
     brancher(p, {
       vente: r => sur('Supprimer cette vente ?', () => agir('vente_supprimer', { ref: r })),
+      vcmd: r => { const c = D.commandes.find(x => x.ref === r); sur('Cette vente vient d’une commande' + (c ? ' de ' + c.client : '') + '. Supprimer TOUTE la commande, avec tous ses articles ? Les pièces retournent en stock.', () => agir('commande_supprimer', { ref: r })); },
       dep: r => sur('Supprimer cette dépense ?', () => agir('depense_supprimer', { ref: r })),
-      tr: r => sur('Supprimer ce déplacement ?', () => agir('transfert_supprimer', { ref: r }))
+      tr: r => sur('Supprimer cette ligne ?', () => agir('transfert_supprimer', { ref: r }))
     });
   },
   articles(p) {

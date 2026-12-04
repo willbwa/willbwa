@@ -3,7 +3,7 @@ const FUSEAU = 'Europe/Brussels';
 const SITE_URL = 'https://willbwa.github.io/willbwa/';
 const ADMIN_URL = SITE_URL + 'admin.html';
 const INSTA_URL = 'https://www.instagram.com/artisan_willbwa/';
-const DOSSIER_PHOTOS = 'Photo des articles';
+const DOSSIER_PHOTOS_SITE = 'Photo des articles';
 
 // Colonnes nécessaires dans chaque onglet. Les colonnes qui manquent sont ajoutées à droite :
 // aucune colonne existante n'est déplacée ni renommée.
@@ -334,7 +334,7 @@ function reservation_(d, email) {
       (tel ? '\nTéléphone : ' + tel : '') + (note ? '\nMessage : ' + note : '') + '\n\nLe PDF joint est à imprimer.\nTon espace privé : ' + ADMIN_URL };
   if (pdf) mail.attachments = [pdf];
   const ok1 = envoyerMail_(mail);
-  const ok2 = envoyerMail_({ to: email, replyTo: cfg.email_reception, name: 'Willbwa', subject: 'Willbwa : ta demande de réservation',
+  const ok2 = envoyerMail_({ to: email, replyTo: cfg.contact_public || cfg.email_reception, name: 'Willbwa', subject: 'Willbwa : ta demande de réservation',
     body: 'Bonjour ' + client + ',\n\nMerci ! Voici ta demande :\n' + resume + '\n\nCe n’est pas encore une commande : je te réponds rapidement pour la confirmer.\n\nWillbwa · ' + SITE_URL,
     htmlBody: mailClientHtml_(cfg, client, lignes, remise, marche, adresse, note) });
   return { ok: true, emailsOk: ok1 && ok2 };
@@ -465,7 +465,7 @@ function projet_(d, email) {
     '<p style="' + F + 'font-size:15px;line-height:1.5;color:#3a2616;margin:10px 0 0">J’ai bien reçu ta demande de projet. Voici ce que tu m’as indiqué :</p></td></tr>' +
     '<tr><td style="padding:6px 24px"><table role="presentation" style="border-collapse:collapse">' + lignes + '</table></td></tr>' +
     '<tr><td style="padding:10px 24px"><div style="' + F + 'background:#f1e3cb;border-radius:6px;padding:12px 14px;font-size:14px;line-height:1.5;color:#6b3d1c">Ceci est une <b>demande de projet</b>, pas une commande. Je regarde si c’est réalisable (et dans quel budget), puis je te réponds par e-mail. Il se peut aussi que ce ne soit pas possible : tu ne t’engages à rien avant que nous soyons d’accord. Tu peux répondre directement à ce message.</div></td></tr>';
-  const ok2 = envoyerMail_({ to: email, replyTo: cfg.email_reception, name: 'Willbwa', subject: 'Willbwa : ta demande de projet',
+  const ok2 = envoyerMail_({ to: email, replyTo: cfg.contact_public || cfg.email_reception, name: 'Willbwa', subject: 'Willbwa : ta demande de projet',
     body: 'Bonjour ' + prenom + ',\n\nMerci ! J’ai bien reçu ta demande de projet :\n' + infos.map(x => x[0] + ' : ' + x[1]).join('\n') +
       '\n\nCeci est une demande de projet, pas une commande : je regarde si c’est réalisable (et dans quel budget) puis je te réponds par e-mail.\n\nWillbwa · ' + SITE_URL,
     htmlBody: mailCadre_(cfg, contenu) });
@@ -559,8 +559,10 @@ function adminDonnees_() {
   const ventes = lire_('Ventes').map(v => ({ ref: v.ref, date: dateIso_(v.date), creation: t(v.creation), quantite: Number(v.quantite) || 0, prix: Number(v.prix_unitaire) || 0,
     lieu: t(v.lieu), mode: portefeuille_(v.mode_paiement), commande: t(v.ref_commande) }));
   const depenses = lire_('Depenses').map(v => ({ ref: v.ref, date: dateIso_(v.date), description: t(v.description), montant: Number(v.montant) || 0, mode: portefeuille_(v.mode_paiement) }));
-  const transferts = lire_('Mouvements').map(v => ({ ref: v.ref, date: dateIso_(v.date), montant: Number(v.montant) || 0, de: portefeuille_(v.de), vers: portefeuille_(v.vers) }));
-  const argent = { liquide: 0, banque: 0, ventes: 0, depenses: 0, inconnu: 0 };
+  const mouvements = lire_('Mouvements').map(v => ({ ref: v.ref, date: dateIso_(v.date), type: bas_(v.type), montant: Number(v.montant) || 0, de: portefeuille_(v.de), vers: portefeuille_(v.vers), note: t(v.note) }));
+  const transferts = mouvements.filter(v => v.type !== 'entrée'), entrees = mouvements.filter(v => v.type === 'entrée');
+  const argent = { liquide: 0, banque: 0, ventes: 0, depenses: 0, entrees: 0, inconnu: 0 };
+  entrees.forEach(v => { argent.entrees += v.montant; if (v.vers) argent[v.vers] += v.montant; });
   ventes.forEach(v => { const m = v.quantite * v.prix; argent.ventes += m; if (v.mode) argent[v.mode] += m; else argent.inconnu += m; });
   depenses.forEach(v => { argent.depenses += v.montant; if (v.mode) argent[v.mode] -= v.montant; });
   transferts.forEach(v => { if (v.de && v.vers) { argent[v.de] -= v.montant; argent[v.vers] += v.montant; } });
@@ -576,7 +578,7 @@ function adminDonnees_() {
     const o = { ref: p.ref, date: heure(p.date_heure), statut: /^(termin|accept)/.test(bas_(p.statut)) ? 'terminé' : bas_(p.statut).indexOf('refus') === 0 ? 'refusé' : 'en attente' };
     ['type', 'creation', 'prenom', 'email', 'projet', 'usage', 'modification', 'description', 'dimensions', 'bois', 'budget', 'photos'].forEach(k => { o[k] = t(p[k]); }); return o;
   }).reverse();
-  return { commandes: commandes, articles: articles, ventes: ventes.reverse(), depenses: depenses.reverse(), transferts: transferts.reverse(), argent: argent,
+  return { commandes: commandes, articles: articles, ventes: ventes.reverse(), depenses: depenses.reverse(), transferts: transferts.reverse(), entrees: entrees.reverse(), argent: argent,
     stats: stats, marches: marches, messages: messages, projets: projets };
 }
 function portefeuille_(v) {
@@ -610,7 +612,7 @@ function libererStock_(c) {   // remet en stock les pièces d'une commande, une 
 function enregistrerPhotos_(photos, prefixe) {
   const liste = Array.isArray(photos) ? photos.slice(0, 6) : [];
   if (!liste.length) return [];
-  const it = DriveApp.getFoldersByName(DOSSIER_PHOTOS), dossier = it.hasNext() ? it.next() : DriveApp.createFolder(DOSSIER_PHOTOS);
+  const it = DriveApp.getFoldersByName(DOSSIER_PHOTOS_SITE), dossier = it.hasNext() ? it.next() : DriveApp.createFolder(DOSSIER_PHOTOS_SITE);
   return liste.map((p, i) => {
     const m = String(p).match(/^data:image\/jpeg;base64,([A-Za-z0-9+\/=]+)$/);
     if (!m || m[1].length > 3400000) throw new Error('Photo illisible ou trop lourde.');
@@ -661,18 +663,17 @@ const ACTIONS = {
       return { id: String(l.id), nom: a.nom, q: q, prix: prix, mode: mode_(l.paiement, prix) };
     });
     if (!lignes.length) throw new Error('Aucune vente à enregistrer.');
-    const trop = [];
-    lignes.forEach(l => {
-      const x = lignes_('Catalogue').filter(a => String(a.o.id) === l.id)[0];
-      const avant = bas_(x.o.disponibilite);
-      if (avant === 'épuisé') ecrire_('Catalogue', x.n, { disponibilite: 'en stock' });   // vendu : passera dans les anciennes créations
-      const suivi = (avant === 'en stock' || avant === 'épuisé') && x.o.quantite !== '' && !isNaN(Number(x.o.quantite));
-      const pris = prendreStock_(l.id, l.q);
-      if (suivi && pris < l.q) trop.push(l.nom);
-      ajouter_('Ventes', { date: jourDate_(d.date), creation: l.nom, quantite: l.q, prix_unitaire: l.prix, lieu: net_(d.lieu, 120), mode_paiement: l.mode,
-        ref: ref_(), id_article: l.id, stock_pris: pris, dispo_avant: avant === 'épuisé' ? 'épuisé' : '', lot: lot });
+    const demande = {};
+    lignes.forEach(l => { demande[l.id] = (demande[l.id] || 0) + l.q; });
+    Object.keys(demande).forEach(id => {
+      const a = cat[id], etat = bas_(a.disponibilite), reste = reste_(a);
+      if (etat === 'épuisé' || etat === 'ancien' || (reste !== null && demande[id] > reste)) throw new Error('Pas assez de stock pour le n° ' + id + ' (' + a.nom + ').');
     });
-    return lignes.length + ' vente(s) enregistrée(s).' + (trop.length ? ' Stock à vérifier : ' + trop.join(', ') + '.' : '');
+    lignes.forEach(l => {
+      ajouter_('Ventes', { date: jourDate_(d.date), creation: l.nom, quantite: l.q, prix_unitaire: l.prix, lieu: net_(d.lieu, 120), mode_paiement: l.mode,
+        ref: ref_(), id_article: l.id, stock_pris: prendreStock_(l.id, l.q), lot: lot });
+    });
+    return lignes.length + ' vente(s) enregistrée(s).';
   },
   vente_supprimer: d => {
     const v = trouver_('Ventes', d.ref);
@@ -685,6 +686,12 @@ const ACTIONS = {
     const desc = net_(d.description, 300), m = montant_(d.montant);
     if (!desc || !m) throw new Error('Indique une description et un montant.');
     ajouter_('Depenses', { date: jourDate_(d.date), description: desc, montant: m, mode_paiement: mode_(d.paiement, m), ref: ref_() });
+  },
+  entree_ajouter: d => {
+    const genre = ['Argent de départ', 'Don', 'Autre'].indexOf(d.genre) >= 0 ? d.genre : 'Autre', m = montant_(d.montant), detail = net_(d.description, 300);
+    if (!m) throw new Error('Indique un montant.');
+    ajouter_('Mouvements', { date: jourDate_(d.date), type: 'entrée', montant: m, vers: mode_(d.paiement, m), note: genre + (detail ? ' : ' + detail : ''), ref: ref_() });
+    return 'Argent ajouté.';
   },
   transfert_ajouter: d => {
     const m = montant_(d.montant);
