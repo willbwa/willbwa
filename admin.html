@@ -292,7 +292,7 @@ function editer(titre, champs, champPhotos, liens, envoyer) {
 }
 
 // La feuille n’accepte que ces catégories (liste déroulante de l’onglet Catalogue)
-const CATEGORIES = ['Porte-clés', 'Porte-clés sifflet', 'Bougeoir', 'Décapsuleur', 'Décapsuleur avec colorette', 'Bouchon de vin', 'Vase', 'Lampe', 'Pot à crayons', 'Stylo'];
+const CATEGORIES = ['Porte-clés', 'Porte-clés sifflet', 'Bougeoir', 'Décapsuleur', 'Décapsuleur avec colorette', 'Bouchon de vin', 'Vase', 'Lampe', 'Pot à crayons', 'Stylo', 'Sous-verre'];
 const categories = () => [...new Set(CATEGORIES.concat(D.articles.map(a => a.categorie).filter(Boolean)))];
 const ESSENCES = ['Abricotier', 'Acacia', 'Aulne', 'Bouleau', 'Bouleau échauffé', 'Buis', 'Cerisier', 'Charme', 'Châtaignier', 'Chêne', 'Chêne fumé', 'Érable', 'Frêne', 'Hêtre', 'Houx', 'If', 'Iroko', 'Lilas', 'Mélèze', 'Merisier', 'Noisetier', 'Noyer', 'Olivier', 'Orme', 'Peuplier', 'Pin', 'Platane', 'Poirier', 'Pommier', 'Prunier', 'Robinier', 'Sapin', 'Saule', 'Sorbier', 'Sureau', 'Tilleul', 'Wengé', 'Zébrano', 'Essence inconnue'];
 const sansAccent = t => String(t).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
@@ -332,6 +332,9 @@ const TEXTES = {
   'Stylo': ['Stylo tourné à la main {bois}, équipé d’une cartouche d’encre noire.',
     'Un stylo {bois} agréable en main, livré avec une cartouche d’encre noire.',
     'Écrire avec du bois entre les doigts : ce stylo {bois} est façonné à la main, avec une cartouche d’encre noire.'],
+  'Sous-verre': ['Sous-verre façonné à la main {bois}, pour protéger ta table avec un peu de caractère.',
+    'Un sous-verre {bois} qui met en valeur le dessin naturel du bois.',
+    'Pour l’apéro ou le café : ce sous-verre {bois} est façonné à la main.'],
   '': ['Pièce façonnée à la main {bois}.', 'Une création unique {bois}, réalisée avec soin.']
 };
 const enBois = e => !e || e === 'Essence inconnue' ? 'en bois' : 'en ' + e.toLocaleLowerCase('fr');
@@ -341,8 +344,15 @@ const nomBase = (cat, essence) => cat ? ({ 'Décapsuleur avec colorette': 'Déca
 function aider(b, nouvelle) {
   const f = b.querySelector('form'), e = f.elements;
   const choix = e.essence_choix, autre = e.essence, ligne = autre.closest('label');
+  const choixCat = e.categorie_choix, ligneCat = e.categorie.closest('label');
   let n = Math.floor(Math.random() * 3), nomAuto = '', texteAuto = '';
   const maj = () => {
+    ligneCat.hidden = choixCat.value !== '+';
+    if (choixCat.value !== '+') e.categorie.value = choixCat.value;
+    else {   // une catégorie qui existe déjà reprend son orthographe
+      const deja = categories().find(c => sansAccent(c) === sansAccent(e.categorie.value));
+      if (deja) e.categorie.value = deja;
+    }
     ligne.hidden = choix.value !== '+';
     if (choix.value !== '+') autre.value = choix.value;
     b.querySelector('#l-tube').hidden = e.categorie.value !== 'Vase';
@@ -351,7 +361,8 @@ function aider(b, nouvelle) {
     if (e.nom.value === nomAuto) e.nom.value = nomAuto = nomBase(cat, autre.value.trim());
     if (e.description.value === texteAuto) e.description.value = texteAuto = cat ? texteBase(cat, autre.value.trim(), e.tube.value, n) : '';
   };
-  [choix, e.categorie, e.tube].forEach(x => x.addEventListener('change', maj));
+  choixCat.addEventListener('change', () => { if (choixCat.value === '+') e.categorie.value = ''; });
+  [choix, choixCat, e.categorie, e.tube].forEach(x => x.addEventListener('change', maj));
   autre.addEventListener('change', maj);
   b.querySelector('#proposer').onclick = () => {
     if (e.description.value.trim() && e.description.value !== texteAuto && !confirm('Remplacer ta description actuelle ?')) return;
@@ -364,7 +375,7 @@ function editerArticle(id) {
   const a = id ? article(id) : { disponibilite: 'en stock', visible: 'oui', quantite: '1' };
   const v = k => a[k] || (a[k] === 0 ? 0 : '');
   editer(id ? 'Création n° ' + esc(id) : 'Nouvelle création (numéro automatique)',
-    champ('nom', 'Nom', v('nom')) + champ('categorie', 'Catégorie', v('categorie'), 'select', [['', '—']].concat(categories().map(c => [c, c]))) + champ('prix', 'Prix (€)', v('prix').toString().replace(/[^\d.,]/g, '')) + champ('quantite', 'Quantité en stock', v('quantite'), 'number') +
+    champ('nom', 'Nom', v('nom')) + champ('categorie_choix', 'Catégorie', v('categorie'), 'select', [['', '—']].concat(categories().map(c => [c, c]), [['+', '➕ Nouvelle catégorie']])) + champ('categorie', 'Nom de la nouvelle catégorie', v('categorie')) + champ('prix', 'Prix (€)', v('prix').toString().replace(/[^\d.,]/g, '')) + champ('quantite', 'Quantité en stock', v('quantite'), 'number') +
     champ('disponibilite', 'Disponibilité', v('disponibilite'), 'select', [['en stock', 'En stock'], ['sur commande', 'Sur commande'], ['épuisé', 'Épuisé'], ['ancien', 'Ancienne création']]) +
     champ('visible', 'Visible sur le site', v('visible'), 'select', [['oui', 'Oui'], ['non', 'Non']]) +
     champ('essence_choix', 'Essence', essences().includes(v('essence')) || !v('essence') ? v('essence') : '+', 'select', [['', '—']].concat(essences().map(x => [x, x]), [['+', 'Autre (je l’écris)']])) + champ('essence', 'Autre essence', v('essence')) + champ('dimensions', 'Dimensions', v('dimensions')) + champ('finition', 'Finition', v('finition')) +
@@ -372,7 +383,7 @@ function editerArticle(id) {
     champ('cout_fabrication', 'Coût de fabrication (€, privé)', v('cout_fabrication')) +     '<label id="l-tube">Tube en verre (profondeur)<select name="tube"><option value="10">10 cm</option><option value="12"' + (/12 ?cm de prof/.test(v('description')) ? ' selected' : '') + '>12 cm</option></select></label>' +
     '<button type="button" id="proposer">✨ Proposer un autre texte</button>' + champ('description', 'Description', v('description'), 'textarea'),
     'photo', v('photo').toString().split(/[\s,;]+/).filter(Boolean).join('\n'),
-    (c, photos) => { delete c.essence_choix; delete c.tube; agir('article_sauver', { id: id || '', champs: c, photos: photos }); });
+    (c, photos) => { delete c.essence_choix; delete c.categorie_choix; delete c.tube; agir('article_sauver', { id: id || '', champs: c, photos: photos }); });
   aider($('#boite'), !id);
 }
 function editerMarche(ref) {
