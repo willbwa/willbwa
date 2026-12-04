@@ -57,6 +57,8 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 .planche{display:grid;justify-content:center;break-after:page}.planche:last-child{break-after:auto}
 .logo{display:flex;flex-direction:column;margin:0}.logo img{height:110px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px;margin-bottom:8px}.logo .boutons{margin-top:auto;padding-top:10px}
 .info-ligne{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}.info-ligne:last-child{border:0}.info-ligne>div{min-width:0;overflow-wrap:anywhere}
+.affiche{height:270mm;box-sizing:border-box;border:1.2mm solid #6b3d1c;border-radius:6mm;display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;text-align:center;color:#2b1a0e;font-family:Georgia,serif;padding:8mm;overflow:hidden}
+.affiche .a-logo{width:150mm;height:auto}.a-titre{font-size:30pt;font-weight:700;color:#6b3d1c;line-height:1.2}.affiche .a-qr{width:92mm;height:92mm}.a-scan{font-size:19pt}.a-url{font-size:17pt;font-weight:700}.a-contact{font-size:13pt;line-height:1.5}
 #impression{display:none}
 @media print{
   body{background:#fff;color:#000}body>*:not(#impression){display:none!important}#impression{display:block}
@@ -449,6 +451,16 @@ function imprimerFiche(ref) {
   };
 }
 
+/* ---------- Affiche A4 du stand ---------- */
+async function imprimerAffiche() {
+  const c = D.contact || {}, zone = $('#impression');
+  zone.innerHTML = '<style>@page{size:A4;margin:10mm}</style><div class="affiche"><img class="a-logo" src="logo-large.png?v=20261204" alt="Willbwa">' +
+    '<div class="a-titre">Retrouve mes créations<br>en ligne</div><img class="a-qr" src="qr-site.png" alt="QR code du site"><div class="a-scan">Scanne-moi avec ton téléphone</div>' +
+    '<div class="a-url">willbwa.github.io/willbwa</div><div class="a-contact">' + [c.telephone, c.email, c.instagram && 'Instagram ' + c.instagram].filter(Boolean).map(esc).join('<br>') + '</div></div>';
+  await Promise.all([...zone.querySelectorAll('img')].map(i => i.decode().catch(() => {})));
+  print();
+}
+
 /* ---------- Pages ---------- */
 const sur = (texte, action) => { if (confirm(texte)) action(); };
 const PAGES = {
@@ -464,9 +476,11 @@ const PAGES = {
     p.innerHTML = '<div class="carte ' + (n ? 'attente' : 'ok') + '"><div class="tete"><h3>' + (n ? n + ' commande' + (n > 1 ? 's' : '') + ' en attente' : 'Aucune commande en attente') + '</h3><button data-a="commandes">Voir les commandes</button></div></div>' +
       '<div class="carte"><div class="tete"><div><div class="soft">Portefeuille total</div><div class="somme">' + eur(D.argent.liquide + D.argent.banque) + '</div><div class="soft">Liquide ' + eur(D.argent.liquide) + ' · Banque ' + eur(D.argent.banque) + '</div></div><button data-a="argent">Voir l’argent</button></div></div>' +
       '<h2>Mon logo</h2><div class="grille" style="align-items:stretch">' + logos.map(l => '<div class="carte logo"><img src="' + l[0] + '?v=20261204" alt="' + l[1] + '"><b>' + l[1] + '</b><span class="soft">' + l[2] + '</span><div class="boutons"><button class="or" data-a="image" data-r="' + l[0] + '">Copier</button><a class="btn" href="' + l[0] + '" download="' + l[3] + '">Télécharger</a></div></div>').join('') + '</div>' +
+      '<h2>Affiche pour mon stand</h2><div class="carte"><p style="margin:0">Une feuille A4 avec ton logo et un QR code vers ton site.</p><div class="boutons"><button class="or" data-a="affiche">Imprimer / PDF</button></div></div>' +
       '<h2>Mes infos</h2><div class="carte">' + infos.map((x, i) => '<div class="info-ligne"><div><span class="soft">' + x[0] + '</span><br><b>' + esc(x[1]) + '</b></div><button data-a="texte" data-r="' + i + '">Copier</button></div>').join('') + '</div>' +
       '<h2>Raccourcis</h2><div class="boutons">' + liens.map(l => '<a class="btn" href="' + esc(l[1]) + '" target="_blank" rel="noopener">' + l[0] + '</a>').join('') + '</div>';
     brancher(p, {
+      affiche: imprimerAffiche,
       argent: () => { onglet = 'argent'; scrollTo(0, 0); afficher(); },
       commandes: () => { onglet = 'commandes'; filtre = 'en attente'; afficher(); },
       texte: r => navigator.clipboard.writeText(infos[r][1]).then(() => info('Copié : ' + infos[r][1]), () => info('Copie impossible : sélectionne le texte à la main.', true)),
