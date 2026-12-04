@@ -279,8 +279,8 @@ async function envoyer(form, corps, msg, apres) {
   try {
     const r = await (await fetch(API, { method: 'POST', body: JSON.stringify(corps) })).json();
     if (!r.ok) throw new Error(r.erreur || 'Erreur');
-    m.className = 'msg ok'; m.textContent = r.emailsOk === false ? 'Ta demande est bien enregistrée, mais l’e-mail de confirmation n’a pas pu partir.'
-      : corps.type === 'contact' ? 'Merci, ton message a bien été envoyé !' : 'Merci, c’est envoyé ! Tu reçois une confirmation par e-mail.';
+    m.className = 'msg ok'; m.textContent = (r.numero ? 'Demande n° ' + r.numero + '. ' : '') + (r.emailsOk === false ? 'Ta demande est bien enregistrée, mais l’e-mail de confirmation n’a pas pu partir.'
+      : corps.type === 'contact' ? 'Merci, ton message a bien été envoyé !' : 'Merci, c’est envoyé ! Tu reçois une confirmation par e-mail.');
     apres && apres(); form.reset();
   } catch (e) {
     const mail = data.contact && data.contact.email;
@@ -292,7 +292,7 @@ $('#f-res').onsubmit = e => {
   e.preventDefault();
   const f = Object.fromEntries(new FormData(e.target));
   f.type = 'reservation'; f.articles = Object.keys(sel).map(id => ({ id: id, quantite: sel[id], commentaire: com[id] || '' }));
-  envoyer(e.target, f, '#m-res', () => { sel = {}; com = {}; sauve(); setTimeout(maj, 2500); });
+  envoyer(e.target, f, '#m-res', () => { sel = {}; com = {}; sauve(); setTimeout(maj, 6000); });
 };
 
 /* ---------- Demande de projet : photos réduites avant l'envoi ---------- */

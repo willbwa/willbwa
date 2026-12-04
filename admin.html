@@ -50,6 +50,11 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 #info.erreur{background:var(--non)}
 #connexion{max-width:380px;margin:12vh auto;text-align:center}#connexion form{display:grid;gap:12px;text-align:left}
 .defile{overflow-x:auto}#photos{display:flex;flex-wrap:wrap;gap:10px}#photos figure{margin:0;width:130px;text-align:center}#photos img,#photos .sans{width:130px;height:130px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:8px}#photos figcaption{display:flex;gap:4px;justify-content:space-between;align-items:center;margin-top:4px;font-size:13px}#photos button{padding:5px 8px;font-size:13px}.detail td:first-child{width:46px}
+.fiche{box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;align-items:center;text-align:center;gap:1.2mm;padding:3.5mm 5mm;background:#fff;color:#2b1a0e;border:1px dashed #bbb;line-height:1.3;font-family:Georgia,serif}
+.fiche>*{flex:none;max-width:100%}.fiche img{height:auto}.f-titre{font-size:1.25em;color:#6b3d1c}.f-texte{white-space:pre-line}
+.fiche .f-essence{display:flex;gap:2mm;align-self:stretch;align-items:flex-end;margin-top:auto;padding-top:1mm}.f-essence i{flex:1;border-bottom:1px solid #6b3d1c}
+.f-contact{font-size:.72em;color:#6b3d1c;margin-top:1mm}.f-texte+.f-contact{margin-top:auto}
+.planche{display:grid;justify-content:center;break-after:page}.planche:last-child{break-after:auto}
 #impression{display:none}
 @media print{
   body{background:#fff;color:#000}body>*:not(#impression){display:none!important}#impression{display:block}
@@ -144,7 +149,7 @@ $('#sortir').onclick = () => { appel({ type: 'admin_deconnexion' }).catch(() => 
 $('#actualiser').onclick = charger;
 
 /* ---------- Structure ---------- */
-const ONGLETS = [['commandes', 'Commandes'], ['vendre', 'Vendre (marché)'], ['argent', 'Argent'], ['articles', 'Articles'], ['marches', 'Marchés'], ['messages', 'Messages'], ['stats', 'Statistiques']];
+const ONGLETS = [['commandes', 'Commandes'], ['vendre', 'Vendre (marché)'], ['argent', 'Argent'], ['articles', 'Articles'], ['marches', 'Marchés'], ['fiches', 'Fiches'], ['messages', 'Messages'], ['stats', 'Statistiques']];
 function afficher() {
   if (!D) return;
   const n = D.commandes.filter(c => c.etat === 'en attente').length;
@@ -162,10 +167,10 @@ function carteCommande(c) {
   const classe = c.etat === 'en attente' ? 'attente' : c.etat === 'terminée' ? 'ok' : 'non';
   const lignes = c.lignes.length ? '<table class="detail">' + c.lignes.map(l => '<tr><td><span class="num">' + esc(l.id) + '</span></td><td>' + l.q + ' × <b>' + esc(l.nom) + '</b>' + (l.com ? '<br><span class="soft">Précision : ' + esc(l.com) + '</span>' : '') + '</td><td class="d">' + eur(l.q * l.prix) + '</td></tr>').join('') + '</table>' : '<p>' + esc(c.texte) + '</p>';
   const paye = c.etat === 'terminée' && c.total_paye != null ? ' · reçu ' + eur(c.total_paye) + ' (' + (NOMS_MODE[c.paiement] || esc(c.paiement)) + ')' : '';
-  return '<article class="carte ' + classe + '"><div class="tete"><h3>' + esc(c.client) + '</h3><span class="etat">' + (c.etat === 'en attente' ? 'En attente de ta réponse' : c.etat === 'terminée' ? 'Terminée' : 'Annulée') + '</span></div>' +
+  return '<article class="carte ' + classe + '" data-t="' + esc(((c.numero || '') + ' ' + c.client).toLowerCase()) + '"><div class="tete"><h3>' + (c.numero ? 'N° ' + esc(c.numero) + ' · ' : '') + esc(c.client) + '</h3><span class="etat">' + (c.etat === 'en attente' ? 'En attente de ta réponse' : c.etat === 'terminée' ? 'Terminée' : 'Annulée') + '</span></div>' +
     '<div class="soft">' + esc(dateFr(c.date)) + '</div>' +
     '<p style="margin:8px 0"><b>' + esc(c.remise) + '</b>' + (c.marche ? ' : ' + esc(c.marche) : '') + (c.adresse ? '<br>Adresse : ' + esc(c.adresse) : '') +
-    (c.telephone ? '<br><a href="tel:' + esc(c.telephone.replace(/[^\d+]/g, '')) + '">' + esc(c.telephone) + '</a>' : '') + (c.email ? '<br><a href="mailto:' + esc(c.email) + '?subject=' + encodeURIComponent('Willbwa : ta commande') + '">' + esc(c.email) + '</a>' : '') +
+    (c.telephone ? '<br><a href="tel:' + esc(c.telephone.replace(/[^\d+]/g, '')) + '">' + esc(c.telephone) + '</a>' : '') + (c.email ? '<br><a href="mailto:' + esc(c.email) + '?subject=' + encodeURIComponent('Willbwa : ta commande' + (c.numero ? ' n° ' + c.numero : '')) + '">' + esc(c.email) + '</a>' : '') +
     (c.note ? '<br>Message : <i>' + esc(c.note) + '</i>' : '') + '</p>' + lignes +
     '<div class="tete" style="margin-top:8px"><span class="soft">' + paye.replace(' · ', '') + '</span><span class="gros">Total ' + eur(c.total) + '</span></div>' +
     '<div class="boutons">' + (c.etat === 'en attente' ? '<button class="vert" data-a="finir" data-r="' + esc(c.ref) + '">Terminée et payée</button><button data-a="annuler" data-r="' + esc(c.ref) + '">Annuler</button>' : '') +
@@ -174,7 +179,7 @@ function carteCommande(c) {
 }
 function terminer(ref) {
   const c = D.commandes.find(x => x.ref === ref);
-  const b = ouvrirBoite('<h2 style="margin-top:0">Commande de ' + esc(c.client) + '</h2><p class="soft">Prix spécial ou cadeau ? Change le prix à la pièce (0 = offert).</p><table>' +
+  const b = ouvrirBoite('<h2 style="margin-top:0">Commande ' + (c.numero ? 'n° ' + esc(c.numero) + ' ' : '') + 'de ' + esc(c.client) + '</h2><p class="soft">Prix spécial ou cadeau ? Change le prix à la pièce (0 = offert).</p><table>' +
     c.lignes.map(l => '<tr><td>' + l.q + ' × ' + esc(l.nom) + '</td><td class="d"><input class="court prix" inputmode="decimal" value="' + l.prix + '" aria-label="Prix à la pièce"> €</td></tr>').join('') +
     '</table><p class="somme" id="t-final"></p><div class="boutons"><button class="vert" data-m="liquide">Payé en liquide</button><button class="vert" data-m="banque">Payé par virement</button><button class="or" data-m="offert">Offert (0 €)</button><button data-fermer>Retour</button></div>');
   const champs = [...b.querySelectorAll('.prix')];
@@ -309,6 +314,60 @@ function editerMarche(ref) {
     (c, photos) => agir('marche_sauver', { ref: ref || '', champs: c, photos: photos }));
 }
 
+/* ---------- Petites fiches ---------- */
+const MODELES = {
+  petite: { nom: 'Petite (comme la carte de visite, 8,5 × 5,5 cm)', l: 85, h: 55, col: 2, n: 10, police: 9, logo: 34 },
+  moyenne: { nom: 'Moyenne (9,5 × 6,8 cm)', l: 95, h: 68, col: 2, n: 8, police: 10, logo: 40 },
+  grande: { nom: 'Grande (9,5 × 13,6 cm)', l: 95, h: 136, col: 2, n: 4, police: 13, logo: 68 }
+};
+const modeleFiche = f => MODELES[f.format] || MODELES.moyenne;
+function htmlFiche(f) {
+  const m = modeleFiche(f), c = D.contact || {};
+  return '<div class="fiche" style="width:' + m.l + 'mm;height:' + m.h + 'mm;font-size:' + m.police + 'pt"><img src="logo-large.png?v=20261204" alt="Willbwa" style="width:' + m.logo + 'mm">' +
+    (f.titre ? '<b class="f-titre">' + esc(f.titre) + '</b>' : '') + '<div class="f-texte">' + esc(f.texte) + '</div>' +
+    (f.essence !== 'non' ? '<div class="f-essence"><span>Essence de bois :</span><i></i></div>' : '') +
+    '<div class="f-contact">' + [c.telephone, c.email, c.instagram].filter(Boolean).map(esc).join(' · ') + '</div></div>';
+}
+// Si le texte est trop long pour la fiche, on réduit un peu l’écriture. Renvoie false s’il ne tient toujours pas.
+function ajusterFiche(el) {
+  let t = parseFloat(el.style.fontSize);
+  while (el.scrollHeight > el.clientHeight + 1 && t > 6) { t -= .5; el.style.fontSize = t + 'pt'; }
+  return el.scrollHeight <= el.clientHeight + 1;
+}
+function editerFiche(ref, copie) {
+  const f = Object.assign({ nom: '', titre: 'Merci pour ton achat !', texte: '', essence: 'oui', format: 'moyenne' }, D.fiches.find(x => x.ref === ref));
+  if (copie) f.nom += ' (copie)';
+  const b = ouvrirBoite('<h2 style="margin-top:0">' + (ref && !copie ? 'Modifier la fiche' : 'Nouvelle fiche') + '</h2><form><div class="grille">' +
+    champ('nom', 'Nom (pour toi)', f.nom) + champ('format', 'Taille', f.format, 'select', Object.keys(MODELES).map(k => [k, MODELES[k].nom])) +
+    champ('essence', 'Ligne « Essence de bois » à compléter à la main', f.essence, 'select', [['oui', 'Oui'], ['non', 'Non']]) + champ('titre', 'Titre', f.titre) +
+    '<label style="grid-column:1/-1">Texte<textarea name="texte" rows="6" maxlength="600">' + esc(f.texte) + '</textarea></label></div>' +
+    '<p class="soft">Aperçu :</p><div class="defile" id="vue"></div><p id="trop" style="color:var(--non)" hidden>Texte trop long : raccourcis-le ou choisis une taille plus grande.</p>' +
+    '<div class="boutons"><button class="vert" type="submit">Enregistrer</button><button type="button" data-fermer>Retour</button></div></form>');
+  const form = b.querySelector('form'), lire = () => Object.fromEntries(new FormData(form));
+  const apercu = () => { b.querySelector('#vue').innerHTML = htmlFiche(lire()); b.querySelector('#trop').hidden = ajusterFiche(b.querySelector('#vue .fiche')); };
+  form.oninput = apercu; apercu();
+  form.onsubmit = e => { e.preventDefault(); agir('fiche_sauver', { ref: ref && !copie ? ref : '', champs: lire() }); };
+}
+function imprimerFiche(ref) {
+  const f = D.fiches.find(x => x.ref === ref), m = modeleFiche(f);
+  const b = ouvrirBoite('<h2 style="margin-top:0">' + esc(f.nom) + '</h2><form><label>Combien de feuilles A4 ? (' + m.n + ' fiches par feuille)<input name="feuilles" type="number" min="1" max="20" value="1" required></label>' +
+    '<p class="soft">Dans la fenêtre d’impression : papier A4, échelle 100 %. Pour garder un fichier, choisis « Enregistrer au format PDF » comme imprimante.</p>' +
+    '<div class="boutons"><button class="vert" type="submit">Imprimer / PDF</button><button type="button" data-fermer>Retour</button></div></form>');
+  b.querySelector('form').onsubmit = async e => {
+    e.preventDefault();
+    const nb = Math.min(20, Math.max(1, parseInt(new FormData(e.target).get('feuilles'), 10) || 1));
+    b.close();
+    const planche = '<div class="planche" style="grid-template-columns:repeat(' + m.col + ',' + m.l + 'mm)">' + htmlFiche(f).repeat(m.n) + '</div>';
+    const zone = $('#impression');
+    zone.innerHTML = '<style>@page{size:A4;margin:10mm}</style>' + planche.repeat(nb);
+    await Promise.all([...zone.querySelectorAll('img')].map(i => i.decode().catch(() => {})));
+    zone.style.cssText = 'display:block;position:absolute;left:-10000px;top:0';   // le temps de mesurer le texte
+    zone.querySelectorAll('.fiche').forEach(ajusterFiche);
+    zone.style.cssText = '';
+    print();
+  };
+}
+
 /* ---------- Pages ---------- */
 const sur = (texte, action) => { if (confirm(texte)) action(); };
 const PAGES = {
@@ -316,11 +375,30 @@ const PAGES = {
     const etats = [['en attente', 'En attente'], ['terminée', 'Terminées'], ['annulée', 'Annulées']];
     const l = D.commandes.filter(c => c.etat === filtre);
     p.innerHTML = '<div class="boutons" style="margin:0 0 14px">' + etats.map(e => '<button data-a="filtre" data-r="' + e[0] + '" class="' + (filtre === e[0] ? 'on' : '') + '">' + e[1] + ' (' + D.commandes.filter(c => c.etat === e[0]).length + ')</button>').join('') + '</div>' +
-      (l.length ? l.map(carteCommande).join('') : '<p class="soft">Aucune commande ici.</p>');
-    brancher(p, {
+      '<input id="cherche-c" type="search" placeholder="Chercher un numéro ou un nom (dans toutes les commandes)" aria-label="Chercher une commande" style="margin-bottom:12px"><div id="liste-c"></div>';
+    const montrer = () => {
+      const q = $('#cherche-c').value.toLowerCase().replace(/n°/g, '').trim();
+      const vues = q ? D.commandes.filter(c => ((c.numero || '') + ' ' + c.client).toLowerCase().includes(q)) : l;
+      $('#liste-c').innerHTML = vues.length ? vues.map(carteCommande).join('') : '<p class="soft">Aucune commande ici.</p>';
+      brancher($('#liste-c'), actions);
+    };
+    const actions = {
       filtre: r => { filtre = r; afficher(); }, finir: terminer, pdf: telechargerPdf,
       annuler: r => sur('Annuler cette commande ? Les pièces retournent en stock et la vente éventuelle est retirée.', () => agir('commande_annuler', { ref: r })),
       supprimer: r => sur('Supprimer définitivement cette commande ? Les pièces retournent en stock et la vente éventuelle est effacée.', () => agir('commande_supprimer', { ref: r }))
+    };
+    brancher(p, actions);
+    $('#cherche-c').oninput = montrer;
+    montrer();
+  },
+  fiches(p) {
+    if (!D.fiches) { p.innerHTML = '<p>Pour utiliser les fiches, mets d’abord à jour le script Google.</p>'; return; }
+    p.innerHTML = '<p class="soft">Les petits mots à glisser avec tes créations. Une même fiche peut servir pour plusieurs articles.</p>' +
+      '<div class="boutons" style="margin:0 0 12px"><button class="or" data-a="nouveau">+ Nouvelle fiche</button></div>' +
+      (D.fiches.map(f => { const m = modeleFiche(f); return '<div class="carte"><h3>' + esc(f.nom) + '</h3><div class="soft">' + m.nom + ' · ' + m.n + ' par feuille A4</div><div class="boutons"><button class="vert" data-a="imprimer" data-r="' + esc(f.ref) + '">Imprimer / PDF</button><button data-a="modifier" data-r="' + esc(f.ref) + '">Modifier</button><button data-a="copier" data-r="' + esc(f.ref) + '">Copier</button><button class="rouge" data-a="supprimer" data-r="' + esc(f.ref) + '">Supprimer</button></div></div>'; }).join('') || '<p class="soft">Aucune fiche.</p>');
+    brancher(p, {
+      nouveau: () => editerFiche(), modifier: r => editerFiche(r), copier: r => editerFiche(r, true), imprimer: imprimerFiche,
+      supprimer: r => sur('Supprimer cette fiche ?', () => agir('fiche_supprimer', { ref: r }))
     });
   },
   vendre(p) {

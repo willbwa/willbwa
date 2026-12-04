@@ -10,12 +10,13 @@ const DOSSIER_PHOTOS_SITE = 'Photo des articles';
 const ONGLETS = {
   Catalogue: ['id', 'nom', 'categorie', 'description', 'prix', 'photo', 'disponibilite', 'visible', 'quantite', 'essence', 'dimensions', 'finition', 'ordre', 'cout_fabrication'],
   Marches: ['date', 'lieu', 'horaires', 'remarque', 'public', 'photos', 'date_fin', 'ref'],
-  Reservations: ['date_heure', 'client', 'email', 'telephone', 'remise', 'marche', 'adresse', 'articles', 'total', 'statut', 'note', 'ids_qte', 'stock_rendu', 'ref', 'stock_pris', 'paiement', 'total_paye'],
+  Reservations: ['date_heure', 'client', 'email', 'telephone', 'remise', 'marche', 'adresse', 'articles', 'total', 'statut', 'note', 'ids_qte', 'stock_rendu', 'ref', 'stock_pris', 'paiement', 'total_paye', 'numero'],
   Ventes: ['date', 'creation', 'quantite', 'prix_unitaire', 'lieu', 'mode_paiement', 'note', 'ref', 'id_article', 'ref_commande', 'stock_pris', 'dispo_avant', 'lot'],
   Depenses: ['date', 'description', 'montant', 'mode_paiement', 'ref'],
   Mouvements: ['date', 'type', 'montant', 'de', 'vers', 'note', 'ref'],
   Messages: ['date_heure', 'nom', 'email', 'message', 'ref'],
   Projets: ['date_heure', 'type', 'creation', 'prenom', 'email', 'projet', 'usage', 'modification', 'description', 'dimensions', 'bois', 'budget', 'photos', 'statut', 'ref'],
+  Fiches: ['ref', 'nom', 'titre', 'texte', 'essence', 'format'],
   Config: ['cle', 'valeur'],
   Statistiques: ['date_heure', 'semaine', 'evenement', 'page', 'article_id', 'article_nom']
 };
@@ -291,6 +292,20 @@ function rendreStock_(id, q, dispoAvant) {
   if (Object.keys(champs).length) ecrire_('Catalogue', a.n, champs);
 }
 
+/* ---------- Numéros de commande : 0001, 0002… jamais réutilisés, même après une suppression ---------- */
+const numTxt_ = n => Number(n) > 0 ? ('000' + Number(n)).slice(-Math.max(4, String(Number(n)).length)) : '';
+function numeroSuivant_() {
+  const p = PropertiesService.getScriptProperties();
+  const n = lire_('Reservations').reduce((m, r) => Math.max(m, Number(r.numero) || 0), Number(p.getProperty('DERNIER_NUMERO')) || 0) + 1;
+  p.setProperty('DERNIER_NUMERO', String(n));
+  return n;
+}
+// Les commandes reçues avant la numérotation reçoivent leur numéro, de la plus ancienne à la plus récente
+function assurerNumeros_() {
+  assurerOnglet_('Reservations');
+  lignes_('Reservations').filter(x => !Number(x.o.numero)).forEach(x => ecrire_('Reservations', x.n, { numero: numeroSuivant_() }));
+}
+
 function reservation_(d, email) {
   const cfg = config_();
   const client = net_(d.client, 80), tel = net_(d.telephone, 30), note = net_(d.note, 500);
@@ -316,9 +331,10 @@ function reservation_(d, email) {
   const total = lignes.reduce((s, l) => s + l.q * l.prix, 0);
   const txt = lignes.map(l => l.q + ' × ' + l.nom + ' (' + (l.q * l.prix).toFixed(2) + ' €)' + (l.com ? ' — précision : ' + l.com : '')).join('\n');
   const ref = ref_();
-  assurerOnglet_('Reservations');
+  assurerNumeros_();
+  const numero = numeroSuivant_(), num = numTxt_(numero);
   ajouter_('Reservations', { date_heure: new Date(), client: client, email: email, telephone: texte_(tel), remise: LIB[remise], marche: marche, adresse: adresse,
-    articles: txt, total: total, statut: 'en attente', note: note, ids_qte: lignes.map(l => l.id + ':' + l.q + ';').join(''), ref: ref, stock_pris: '-' });
+    articles: txt, total: total, statut: 'en attente', note: note, ids_qte: lignes.map(l => l.id + ':' + l.q + ';').join(''), ref: ref, stock_pris: '-', numero: numero });
   const pris = lignes.map(l => ({ id: l.id, q: prendreStock_(l.id, l.q) })).filter(p => p.q);   // les pièces sont mises de côté
   if (pris.length) ecrire_('Reservations', trouver_('Reservations', ref).n, { stock_pris: pris.map(p => p.id + ':' + p.q + ';').join('') });
   try {
@@ -328,21 +344,21 @@ function reservation_(d, email) {
   cacheVider_();
   const resume = txt + '\nTotal articles : ' + total.toFixed(2) + ' €';
   let pdf = null;
-  try { pdf = reservationPdf_({ client: client, email: email, tel: tel, remise: LIB[remise], marche: marche, adresse: adresse, lignes: lignes, note: note }); } catch (err) { console.error(err); }
-  const mail = { to: cfg.email_reception, replyTo: email, subject: 'Willbwa : nouvelle commande de ' + client,
-    body: resume + '\n\n' + LIB[remise] + (marche ? ' : ' + marche : '') + (adresse ? '\nAdresse : ' + adresse : '') + '\nE-mail : ' + email +
+  try { pdf = reservationPdf_({ numero: numero, client: client, email: email, tel: tel, remise: LIB[remise], marche: marche, adresse: adresse, lignes: lignes, note: note }); } catch (err) { console.error(err); }
+  const mail = { to: cfg.email_reception, replyTo: email, subject: 'Willbwa : commande n° ' + num + ' de ' + client,
+    body: 'Commande n° ' + num + '\n\n' + resume + '\n\n' + LIB[remise] + (marche ? ' : ' + marche : '') + (adresse ? '\nAdresse : ' + adresse : '') + '\nE-mail : ' + email +
       (tel ? '\nTéléphone : ' + tel : '') + (note ? '\nMessage : ' + note : '') + '\n\nLe PDF joint est à imprimer.\nTon espace privé : ' + ADMIN_URL };
   if (pdf) mail.attachments = [pdf];
   const ok1 = envoyerMail_(mail);
-  const ok2 = envoyerMail_({ to: email, replyTo: cfg.contact_public || cfg.email_reception, name: 'Willbwa', subject: 'Willbwa : ta demande de réservation',
-    body: 'Bonjour ' + client + ',\n\nMerci ! Voici ta demande :\n' + resume + '\n\nCe n’est pas encore une commande : je te réponds rapidement pour la confirmer.\n\nWillbwa · ' + SITE_URL,
-    htmlBody: mailClientHtml_(cfg, client, lignes, remise, marche, adresse, note) });
-  return { ok: true, emailsOk: ok1 && ok2 };
+  const ok2 = envoyerMail_({ to: email, replyTo: cfg.contact_public || cfg.email_reception, name: 'Willbwa', subject: 'Willbwa : ta demande n° ' + num,
+    body: 'Bonjour ' + client + ',\n\nMerci ! Voici ta demande n° ' + num + ' :\n' + resume + '\n\nCe n’est pas encore une commande : je te réponds rapidement pour la confirmer.\n\nWillbwa · ' + SITE_URL,
+    htmlBody: mailClientHtml_(cfg, client, lignes, remise, marche, adresse, note, num) });
+  return { ok: true, emailsOk: ok1 && ok2, numero: num };
 }
 
 /* ---------- Joli e-mail de confirmation pour le client ---------- */
 function escH_(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
-function mailClientHtml_(cfg, client, lignes, remise, marche, adresse, note) {
+function mailClientHtml_(cfg, client, lignes, remise, marche, adresse, note, num) {
   const e = escH_, eur = x => x.toFixed(2).replace('.', ',') + ' €';
   const F = 'font-family:Arial,Helvetica,sans-serif;';
   const total = lignes.reduce((s, l) => s + l.q * l.prix, 0);
@@ -359,7 +375,7 @@ function mailClientHtml_(cfg, client, lignes, remise, marche, adresse, note) {
     '<tr><td align="center" style="background:#f5e9d6;padding:22px 20px 18px;border-bottom:4px solid #6b3d1c">' +
     '<img src="' + SITE_URL + 'logo-large.png?v=20261204" width="300" alt="Willbwa, créations artisanales en bois" style="display:block;width:300px;max-width:100%;height:auto"></td></tr>' +
     '<tr><td style="padding:26px 24px 8px"><div style="' + F + 'font-size:20px;font-weight:bold;color:#3a2616">Merci ' + e(client) + ' !</div>' +
-    '<p style="' + F + 'font-size:15px;line-height:1.5;color:#3a2616;margin:10px 0 0">J’ai bien reçu ta demande de réservation. La voici :</p></td></tr>' +
+    '<p style="' + F + 'font-size:15px;line-height:1.5;color:#3a2616;margin:10px 0 0">J’ai bien reçu ta demande de réservation' + (num ? ' <b>n° ' + num + '</b>' : '') + '. La voici :</p></td></tr>' +
     '<tr><td style="padding:6px 24px"><table role="presentation" width="100%" style="border-collapse:collapse">' + lig +
     '<tr><td style="' + F + 'padding:12px 0;font-size:16px;font-weight:bold;color:#3a2616">Total</td><td align="right" style="' + F + 'padding:12px 0;font-size:16px;font-weight:bold;color:#6b3d1c">' + eur(total) + '</td></tr></table></td></tr>' +
     '<tr><td style="padding:6px 24px"><p style="' + F + 'font-size:15px;line-height:1.5;color:#3a2616;margin:6px 0">' + suite + '</p>' +
@@ -388,7 +404,7 @@ function reservationPdf_(r) {
   const case_ = t => '<span style="font-size:18px">&#9744;</span> ' + t + '&nbsp;&nbsp;&nbsp;&nbsp; ';
   const html = '<body style="font-family:Arial,sans-serif;color:#24180d;margin:24px">' +
     '<table style="width:100%;border-collapse:collapse"><tr><td><img src="' + LOGO_PDF + '" width="230" height="100" alt="Willbwa"></td>' +
-    '<td style="text-align:right;font-size:13px">Commande reçue le<br><b>' + Utilities.formatDate(r.date || new Date(), FUSEAU, 'dd/MM/yyyy à HH:mm') + '</b></td></tr></table>' +
+    '<td style="text-align:right;font-size:13px">' + (r.numero ? '<div style="font-size:26px;font-weight:bold;color:#6B3D1C;margin-bottom:6px">Commande n° ' + numTxt_(r.numero) + '</div>' : '') + 'Commande reçue le<br><b>' + Utilities.formatDate(r.date || new Date(), FUSEAU, 'dd/MM/yyyy à HH:mm') + '</b></td></tr></table>' +
     titre('Client') + '<table style="border-collapse:collapse">' + info('Nom', r.client) + info('Téléphone', r.tel) + info('E-mail', r.email) + '</table>' +
     titre('Remise') + '<div style="font-size:18px;font-weight:bold">' + e(r.remise) + '</div><table style="border-collapse:collapse">' + info('Marché', r.marche) + info('Adresse d’envoi', r.adresse) + '</table>' +
     (r.note ? titre('Message du client') + '<div style="font-size:14px;' + bord + 'padding:10px">' + e(r.note) + '</div>' : '') +
@@ -398,7 +414,7 @@ function reservationPdf_(r) {
     titre('Suivi') + '<div style="font-size:14px;line-height:2.4">' + case_('Client contacté') + case_('Remis ou envoyé') + '<br>Payé : ' + case_('Liquide') + case_('Virement') + '<br>Remarques :</div>' +
     '<div style="border-bottom:1px solid #bba888;height:28px"></div><div style="border-bottom:1px solid #bba888;height:28px"></div></body>';
   return Utilities.newBlob(html, 'text/html', 'commande.html').getAs('application/pdf')
-    .setName(('Commande ' + r.client + ' ' + Utilities.formatDate(r.date || new Date(), FUSEAU, 'yyyy-MM-dd')).replace(/[\\\/:*?"<>|]/g, '-') + '.pdf');
+    .setName(('Commande ' + (r.numero ? numTxt_(r.numero) + ' ' : '') + r.client + ' ' + Utilities.formatDate(r.date || new Date(), FUSEAU, 'yyyy-MM-dd')).replace(/[\\\/:*?"<>|]/g, '-') + '.pdf');
 }
 
 /* ---------- Cadre commun des jolis e-mails ---------- */
@@ -533,7 +549,7 @@ function admin_(d) {
       message = ACTIONS[d.action](d) || 'Enregistré.';
       cacheVider_();
     } else if (d.type === 'admin_pdf') {
-      const c = trouver_('Reservations', d.ref).o, b = reservationPdf_({ date: c.date_heure instanceof Date ? c.date_heure : null, client: c.client, email: c.email, tel: c.telephone,
+      const c = trouver_('Reservations', d.ref).o, b = reservationPdf_({ numero: c.numero, date: c.date_heure instanceof Date ? c.date_heure : null, client: c.client, email: c.email, tel: c.telephone,
         remise: libRemise_(c.remise), marche: c.marche, adresse: c.adresse, note: c.note, lignes: detail_(c) });
       return { ok: true, nom: b.getName(), pdf: Utilities.base64Encode(b.getBytes()) };
     } else if (d.type !== 'admin_lire') throw new Error('Demande inconnue.');
@@ -545,10 +561,12 @@ function libRemise_(t) { return String(t).indexOf('chez') >= 0 ? LIB.domicile : 
 
 /* ---------- Tout ce que l'espace privé affiche, en une seule lecture ---------- */
 function adminDonnees_() {
+  assurerNumeros_();
+  assurerFiches_();
   ['Reservations', 'Ventes', 'Depenses', 'Mouvements', 'Marches', 'Messages', 'Projets'].forEach(assurerRefs_);
   const heure = v => v instanceof Date ? Utilities.formatDate(v, FUSEAU, 'yyyy-MM-dd HH:mm') : String(v || '');
   const t = v => String(v == null ? '' : v);
-  const commandes = lire_('Reservations').map(c => ({ ref: c.ref, date: heure(c.date_heure), client: t(c.client), email: t(c.email), telephone: t(c.telephone),
+  const commandes = lire_('Reservations').map(c => ({ ref: c.ref, numero: numTxt_(c.numero), date: heure(c.date_heure), client: t(c.client), email: t(c.email), telephone: t(c.telephone),
     remise: libRemise_(c.remise), marche: t(c.marche), adresse: t(c.adresse), note: t(c.note), total: Number(c.total) || 0, etat: etatCommande_(c.statut),
     paiement: t(c.paiement), total_paye: c.total_paye === '' || c.total_paye == null ? null : Number(c.total_paye), lignes: detail_(c), texte: t(c.articles) })).reverse();
   const articles = lire_('Catalogue').filter(a => t(a.nom).trim()).map(a => {
@@ -577,8 +595,24 @@ function adminDonnees_() {
     ['type', 'creation', 'prenom', 'email', 'projet', 'usage', 'modification', 'description', 'dimensions', 'bois', 'budget', 'photos'].forEach(k => { o[k] = t(p[k]); }); return o;
   }).reverse();
   return { commandes: commandes, articles: articles, ventes: ventes.reverse(), depenses: depenses.reverse(), transferts: transferts.reverse(), entrees: entrees.reverse(), argent: argent,
-    stats: stats, marches: marches, messages: messages, projets: projets };
+    stats: stats, marches: marches, messages: messages, projets: projets,
+    fiches: lire_('Fiches').map(f => ({ ref: f.ref, nom: t(f.nom), titre: t(f.titre), texte: t(f.texte), essence: t(f.essence), format: t(f.format) })),
+    contact: contactFiche_() };
 }
+function contactFiche_() { const c = config_(); return { telephone: String(c.telephone || ''), email: String(c.contact_public || ''), instagram: '@artisan_willbwa' }; }
+/* ---------- Petites fiches à glisser avec les créations ---------- */
+const FICHES_DEPART = [
+  ['Sous-verre', 'Merci pour ton achat !', 'Ce sous-verre en bois a été façonné à la main.\nEssuie-le avec un chiffon sec ou à peine humide : pas de trempage ni de lave-vaisselle.\nLe bois est vivant et reste sensible aux chocs : une chute peut le fendre. Prends-en soin !\nUne question ? Contacte-moi.', 'oui', 'moyenne'],
+  ['Stylo Bic', 'Merci pour ton achat !', 'Ce stylo en bois a été façonné à la main.\nProtège-le des chutes et de l’eau : un choc peut abîmer le bois.\nPlus d’encre ? Contacte-moi pour changer la cartouche.', 'oui', 'moyenne'],
+  ['Petit merci', 'Merci !', 'Merci de soutenir mon travail artisanal.', 'non', 'petite']
+];
+// Les trois exemples ne sont créés qu’une fois, quand l’onglet n’existe pas encore
+function assurerFiches_() {
+  if (feuille_('Fiches')) return;
+  assurerOnglet_('Fiches');
+  FICHES_DEPART.forEach(f => ajouter_('Fiches', { ref: ref_(), nom: f[0], titre: f[1], texte: f[2], essence: f[3], format: f[4] }));
+}
+
 function portefeuille_(v) {
   const m = bas_(v);
   return ['liquide', 'espèces', 'especes', 'cash'].indexOf(m) >= 0 ? 'liquide' : ['banque', 'virement', 'qr', 'carte'].indexOf(m) >= 0 ? 'banque' : '';
@@ -735,6 +769,16 @@ const ACTIONS = {
     if (x) ecrire_('Marches', x.n, v); else { v.ref = ref_(); ajouter_('Marches', v); }
     return 'Marché enregistré.';
   },
+  fiche_sauver: d => {
+    const c = d.champs || {}, nom = net_(c.nom, 80);
+    if (!nom) throw new Error('Donne un nom à ta fiche.');
+    const v = { nom: nom, titre: net_(c.titre, 80), texte: net_(String(c.texte || '').replace(/\r/g, ''), 600),
+      essence: c.essence === 'non' ? 'non' : 'oui', format: ['petite', 'moyenne', 'grande'].indexOf(c.format) >= 0 ? c.format : 'moyenne' };
+    assurerFiches_();
+    if (d.ref) ecrire_('Fiches', trouver_('Fiches', d.ref).n, v); else { v.ref = ref_(); ajouter_('Fiches', v); }
+    return 'Fiche enregistrée.';
+  },
+  fiche_supprimer: d => { supprimerLigne_('Fiches', trouver_('Fiches', d.ref).n); return 'Fiche supprimée.'; },
   marche_supprimer: d => { supprimerLigne_('Marches', trouver_('Marches', d.ref).n); return 'Marché supprimé.'; },
   message_supprimer: d => { supprimerLigne_('Messages', trouver_('Messages', d.ref).n); return 'Message supprimé.'; },
   projet_statut: d => {
