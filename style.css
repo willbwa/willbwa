@@ -111,3 +111,11 @@ details{border-bottom:1px solid var(--line);padding:10px 0;max-width:46em}summar
 .hero.dore{background:linear-gradient(180deg,#f3dfbc,#ebcf9f);border-bottom:0}
 .hero.bois{position:relative;background:transparent;border-bottom:0;padding-bottom:clamp(50px,13.3vw,180px)}
 .hero.bois::after{content:"";position:absolute;left:0;right:0;bottom:0;height:clamp(50px,13.3vw,180px);background:url(bois.webp) center bottom/100% 100% no-repeat;pointer-events:none}
+
+/* Logo de l'accueil (le même dessin que les cartes de visite), toujours sur fond crème */
+.hero .in{justify-content:center;text-align:center}
+.hero h1{margin:0 0 20px}
+.hero h1 img{display:block;box-sizing:border-box;width:min(560px,100%);height:auto;margin:auto;border-radius:12px;object-fit:contain;box-shadow:none}
+@media(prefers-color-scheme:dark){.hero h1 img{background:#f5e9d6;padding:18px}}
+.hero p{margin-left:auto;margin-right:auto}
+.nav .marque img{width:34px;height:34px}

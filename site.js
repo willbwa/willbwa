@@ -42,7 +42,7 @@ suivreStatistique('visite');
 
 /* ---------- Menu, pied de page, sélection (communs à toutes les pages) ---------- */
 const liens = [['index.html', 'Accueil', 'home'], ['creations.html', 'Créations', 'creations'], ['anciennes.html', 'Anciennes créations', 'anciennes'], ['projet.html', 'Personnalisation', 'projet'], ['marches.html', 'Marchés', 'marches'], ['infos.html', 'Infos pratiques', 'infos'], ['contact.html', 'Contact', 'contact']];
-document.body.insertAdjacentHTML('afterbegin', '<nav class="nav"><a class="marque" href="index.html"><img src="logo-nav.png" alt="" width="34" height="34">Willbwa</a>' +
+document.body.insertAdjacentHTML('afterbegin', '<nav class="nav"><a class="marque" href="index.html"><img src="logo-nav.png?v=20261204" alt="" width="34" height="34">Willbwa</a>' +
   liens.map(l => '<a href="' + l[0] + '"' + (l[2] === page || (page === 'categorie' && l[2] === 'creations') ? ' aria-current="page"' : '') + '>' + l[1] + '</a>').join('') + '</nav>');
 document.body.insertAdjacentHTML('beforeend', `<footer><p>Par catégorie : <a href="porte-cles.html">Porte-clés</a> · <a href="decapsuleurs.html">Décapsuleurs</a> · <a href="lampes.html">Lampes</a> · <a href="bougies.html">Bougeoirs</a></p>© Willbwa · Artisan en Belgique · <a href="${INSTA}" target="_blank" rel="noopener">Instagram</a> · <a href="infos.html#donnees">Données et confidentialité</a></footer>
 <div id="toast" role="status" hidden></div>

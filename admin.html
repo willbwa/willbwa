@@ -6,7 +6,8 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
 <title>Espace privé | Willbwa</title>
-<link rel="icon" href="logo.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icone.png?v=20261204">
+<link rel="apple-touch-icon" href="icone.png?v=20261204">
 <style>
 :root{--bg:#f5e9d6;--ink:#3a2616;--soft:#6f5a45;--brun:#6b3d1c;--oak:#b9822f;--card:#fffaf1;--line:#e0cfb4;--ok:#2f6b3f;--non:#a4322a}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
@@ -60,7 +61,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 </head>
 <body>
 <section id="connexion" hidden>
-  <div class="carte"><img src="logo.png" alt="" width="90" height="90" style="border-radius:14px">
+  <div class="carte"><img src="logo-large.png?v=20261204" alt="Willbwa" style="width:100%;max-width:300px;height:auto;background:#f5e9d6;border-radius:10px;padding:8px;box-sizing:border-box">
   <h2>Espace privé</h2>
   <form id="f-mdp">
     <input type="text" name="username" value="willbwa" autocomplete="username" hidden>
@@ -71,7 +72,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 </section>
 
 <div id="appli" hidden>
-  <header><img src="logo-nav.png" alt=""><b>Espace privé</b><button id="actualiser">Actualiser</button><a class="btn" href="index.html" target="_blank" style="background:transparent;color:inherit;border-color:#fdf1dc55">Voir le site</a><button id="sortir">Se déconnecter</button></header>
+  <header><img src="logo-nav.png?v=20261204" alt=""><b>Espace privé</b><button id="actualiser">Actualiser</button><a class="btn" href="index.html" target="_blank" style="background:transparent;color:inherit;border-color:#fdf1dc55">Voir le site</a><button id="sortir">Se déconnecter</button></header>
   <nav id="onglets"></nav>
   <main id="page"></main>
 </div>
@@ -220,11 +221,12 @@ const aVendre = () => parNumero().filter(a => dispo(a) !== 0);
 // Une case par pièce en stock, groupées par 5 (5 cases pour les articles sans limite)
 const cases = a => { const n = dispo(a) === null ? 5 : dispo(a); return Array.from({ length: Math.ceil(n / 5) }, (x, i) => '☐'.repeat(Math.min(5, n - 5 * i))).join('<br>'); };
 function feuillePapier() {
-  $('#impression').innerHTML = '<h2 style="margin:0 0 4px">Willbwa · Ventes du marché</h2><p style="margin:0 0 8px">Lieu : ______________________ &nbsp; Date : ____________<br>Une croix par pièce vendue, dans la colonne du paiement.</p>' +
+  $('#impression').innerHTML = '<img src="logo-large.png?v=20261204" alt="Willbwa" style="width:200px;display:block;margin-bottom:6px"><h2 style="margin:0 0 4px">Ventes du marché</h2><p style="margin:0 0 8px">Lieu : ______________________ &nbsp; Date : ____________<br>Une croix par pièce vendue, dans la colonne du paiement.</p>' +
     '<table><tr><th>N°</th><th>Article</th><th>Stock</th><th class="d">Prix</th><th>Liquide</th><th>Virement</th></tr>' +
     aVendre().map(a => '<tr><td><b>' + esc(a.id) + '</b></td><td>' + esc(a.nom) + '</td><td>' + (dispo(a) === null ? '—' : dispo(a)) + '</td><td class="d">' + eur(nombre(a.prix)) + '</td><td class="cases">' + cases(a) + '</td><td class="cases">' + cases(a) + '</td></tr>').join('') +
     '</table><p>Prix spéciaux / remarques :</p>';
-  print();
+  const im = $('#impression img');
+  if (im.complete) print(); else im.onload = im.onerror = () => print();
 }
 function reporterFeuille() {
   const entree = (a, m) => '<input class="court" data-m="' + m + '" type="number" min="0"' + (dispo(a) === null ? '' : ' max="' + dispo(a) + '"') + ' inputmode="numeric" aria-label="' + NOMS_MODE[m] + ' ' + esc(a.nom) + '">';
