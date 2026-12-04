@@ -128,7 +128,7 @@ async function agir(action, donnees, apres) {
   info('Enregistrement…', false, true);
   try {
     const j = await appel(Object.assign({ type: 'admin_action', action: action }, donnees));
-    D = j.donnees; $('#boite').close(); if (apres) apres(); info(j.message);
+    D = j.donnees; $('#boite').close(); if (apres) apres(); info(String(j.message).replace(/^Article( n° \d+)? (créé|enregistré)/, 'Création$1 $2e'));
   } catch (e) { info(e.message === 'Failed to fetch' ? 'Pas de connexion. Actualise pour vérifier avant de recommencer.' : e.message, true); }
   finally { occupe = false; document.querySelectorAll('button').forEach(b => { b.disabled = false; }); afficher(); }
 }
@@ -151,7 +151,7 @@ $('#sortir').onclick = () => { appel({ type: 'admin_deconnexion' }).catch(() => 
 $('#actualiser').onclick = charger;
 
 /* ---------- Structure ---------- */
-const ONGLETS = [['accueil', 'Accueil'], ['commandes', 'Commandes'], ['vendre', 'Vendre (marché)'], ['argent', 'Argent'], ['articles', 'Articles'], ['marches', 'Marchés'], ['fiches', 'Fiches'], ['messages', 'Messages'], ['stats', 'Statistiques']];
+const ONGLETS = [['accueil', 'Accueil'], ['commandes', 'Commandes'], ['articles', 'Créations'], ['vendre', 'Vendre (marché)'], ['messages', 'Messages'], ['marches', 'Marchés'], ['argent', 'Argent'], ['fiches', 'Fiches'], ['stats', 'Statistiques']];
 function afficher() {
   if (!D) return;
   const n = D.commandes.filter(c => c.etat === 'en attente').length;
@@ -215,7 +215,7 @@ function dispo(a) {
 const dansPanier = (id, saufLigne) => panier.lignes.reduce((s, l) => s + (l.id === id && l !== saufLigne ? l.quantite : 0), 0);
 function ajouterPanier(id, q, mode) {
   const a = article(id);
-  if (!a) { info('Aucun article avec le numéro ' + id + '.', true); return false; }
+  if (!a) { info('Aucune création avec le numéro ' + id + '.', true); return false; }
   const max = dispo(a);
   if (max !== null && dansPanier(a.id) + q > max) { info(max === 0 ? a.nom + ' n’est pas disponible.' : 'Il n’y a que ' + max + ' × ' + a.nom + ' en stock.', true); return false; }
   const prix = mode === 'offert' ? 0 : nombre(a.prix) || 0;
@@ -225,11 +225,11 @@ function ajouterPanier(id, q, mode) {
 }
 const parNumero = () => D.articles.slice().sort((a, b) => Number(a.id) - Number(b.id));
 const aVendre = () => parNumero().filter(a => dispo(a) !== 0);
-// Une case par pièce en stock, groupées par 5 (5 cases pour les articles sans limite)
+// Une case par pièce en stock, groupées par 5 (5 cases pour les créations sans limite)
 const cases = a => { const n = dispo(a) === null ? 5 : dispo(a); return Array.from({ length: Math.ceil(n / 5) }, (x, i) => '☐'.repeat(Math.min(5, n - 5 * i))).join('<br>'); };
 function feuillePapier() {
   $('#impression').innerHTML = '<img src="logo-large.png?v=20261204" alt="Willbwa" style="width:200px;display:block;margin-bottom:6px"><h2 style="margin:0 0 4px">Ventes du marché</h2><p style="margin:0 0 8px">Lieu : ______________________ &nbsp; Date : ____________<br>Une croix par pièce vendue, dans la colonne du paiement.</p>' +
-    '<table><tr><th>N°</th><th>Article</th><th>Stock</th><th class="d">Prix</th><th>Liquide</th><th>Virement</th></tr>' +
+    '<table><tr><th>N°</th><th>Création</th><th>Stock</th><th class="d">Prix</th><th>Liquide</th><th>Virement</th></tr>' +
     aVendre().map(a => '<tr><td><b>' + esc(a.id) + '</b></td><td>' + esc(a.nom) + '</td><td>' + (dispo(a) === null ? '—' : dispo(a)) + '</td><td class="d">' + eur(nombre(a.prix)) + '</td><td class="cases">' + cases(a) + '</td><td class="cases">' + cases(a) + '</td></tr>').join('') +
     '</table><p>Prix spéciaux / remarques :</p>';
   const im = $('#impression img');
@@ -237,7 +237,7 @@ function feuillePapier() {
 }
 function reporterFeuille() {
   const entree = (a, m) => '<input class="court" data-m="' + m + '" type="number" min="0"' + (dispo(a) === null ? '' : ' max="' + dispo(a) + '"') + ' inputmode="numeric" aria-label="' + NOMS_MODE[m] + ' ' + esc(a.nom) + '">';
-  const b = ouvrirBoite('<h2 style="margin-top:0">Reporter ma feuille</h2><p class="soft">Note le nombre de croix pour chaque article.</p><div class="defile"><table><tr><th>N°</th><th>Article (stock)</th><th>Liquide</th><th>Virement</th></tr>' +
+  const b = ouvrirBoite('<h2 style="margin-top:0">Reporter ma feuille</h2><p class="soft">Note le nombre de croix pour chaque création.</p><div class="defile"><table><tr><th>N°</th><th>Création (stock)</th><th>Liquide</th><th>Virement</th></tr>' +
     aVendre().map(a => '<tr data-id="' + esc(a.id) + '"><td><span class="num">' + esc(a.id) + '</span></td><td>' + esc(a.nom) + (dispo(a) === null ? '' : ' <span class="soft">(' + dispo(a) + ')</span>') + '</td><td>' + entree(a, 'liquide') + '</td><td>' + entree(a, 'banque') + '</td></tr>').join('') +
     '</table></div><div class="boutons"><button class="vert" id="ok-report">Ajouter à la liste</button><button data-fermer>Retour</button></div>');
   b.querySelector('#ok-report').onclick = () => {
@@ -252,8 +252,8 @@ function reporterFeuille() {
 /* ---------- Fenêtres d'édition ---------- */
 function champ(nom, libelle, valeur, type, choix) {
   if (type === 'select') return '<label>' + libelle + '<select name="' + nom + '">' + choix.map(c => '<option value="' + esc(c[0]) + '"' + (String(valeur) === c[0] ? ' selected' : '') + '>' + esc(c[1]) + '</option>').join('') + '</select></label>';
-  if (type === 'textarea') return '<label style="grid-column:1/-1">' + libelle + '<textarea name="' + nom + '" rows="3">' + esc(valeur) + '</textarea></label>';
-  return '<label>' + libelle + '<input name="' + nom + '" type="' + (type || 'text') + '" value="' + esc(valeur) + '"></label>';
+  if (type === 'textarea') return '<label style="grid-column:1/-1">' + libelle + '<textarea name="' + nom + '" rows="3" lang="fr" spellcheck="true">' + esc(valeur) + '</textarea></label>';
+  return '<label>' + libelle + '<input name="' + nom + '" type="' + (type || 'text') + '" value="' + esc(valeur) + '" lang="fr" spellcheck="true"></label>';
 }
 function reduire(fichier) {
   return new Promise((ok, ko) => {
@@ -294,18 +294,86 @@ function editer(titre, champs, champPhotos, liens, envoyer) {
 // La feuille n’accepte que ces catégories (liste déroulante de l’onglet Catalogue)
 const CATEGORIES = ['Porte-clés', 'Porte-clés sifflet', 'Bougeoir', 'Décapsuleur', 'Décapsuleur avec colorette', 'Bouchon de vin', 'Vase', 'Lampe', 'Pot à crayons', 'Stylo'];
 const categories = () => [...new Set(CATEGORIES.concat(D.articles.map(a => a.categorie).filter(Boolean)))];
+const ESSENCES = ['Abricotier', 'Acacia', 'Aulne', 'Bouleau', 'Bouleau échauffé', 'Buis', 'Cerisier', 'Charme', 'Châtaignier', 'Chêne', 'Chêne fumé', 'Érable', 'Frêne', 'Hêtre', 'Houx', 'If', 'Iroko', 'Lilas', 'Mélèze', 'Merisier', 'Noisetier', 'Noyer', 'Olivier', 'Orme', 'Peuplier', 'Pin', 'Platane', 'Poirier', 'Pommier', 'Prunier', 'Robinier', 'Sapin', 'Saule', 'Sorbier', 'Sureau', 'Tilleul', 'Wengé', 'Zébrano', 'Essence inconnue'];
+const sansAccent = t => String(t).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+const essences = () => {
+  const l = ESSENCES.slice();
+  D.articles.forEach(a => { const e = String(a.essence || '').trim(); if (e && !l.some(x => sansAccent(x) === sansAccent(e))) l.push(e); });
+  return l.sort((a, b) => a === 'Essence inconnue' ? 1 : b === 'Essence inconnue' ? -1 : a.localeCompare(b, 'fr'));
+};
+// Textes de départ, par catégorie. {bois} devient « en frêne », « en olivier »… ou « en bois ». {tube} = profondeur du verre.
+const TEXTES = {
+  'Vase': ['Vase tourné à la main {bois}. Un insert en verre est fourni (3 cm de diamètre et {tube} cm de profondeur).',
+    'Un vase {bois} qui met le veinage à l’honneur. Il contient un tube en verre de 3 cm de diamètre et {tube} cm de profondeur pour accueillir tes fleurs.',
+    'Pièce façonnée à la main {bois}, parfaite pour quelques fleurs. L’eau reste dans le tube en verre fourni (3 cm de diamètre, {tube} cm de profondeur).'],
+  'Bougeoir': ['Bougeoir tourné à la main {bois}, pour une ambiance chaleureuse.',
+    'Un bougeoir {bois} qui laisse parler les veines du bois. Chaque pièce est unique.',
+    'Façonné à la main {bois}, ce bougeoir trouve facilement sa place sur une table ou une étagère.'],
+  'Lampe': ['Lampe réalisée à la main {bois}. Douille E27 et ampoule standard fournies. Lampe prête à l’emploi.',
+    'Une lampe {bois} à la forme naturelle, pour une lumière chaleureuse. Elle est équipée d’une douille E27 et fournie avec une ampoule standard.',
+    'Pièce unique {bois} : le bois garde son caractère et la lumière le met en valeur. Douille E27 et ampoule standard fournies.'],
+  'Porte-clés': ['Porte-clés tourné à la main {bois}. Réalisé autour d’un tube creux en laiton de 7 mm.',
+    'Un porte-clés {bois}, léger et agréable en main, monté sur un tube en laiton de 7 mm.',
+    'Petit compagnon de tous les jours, ce porte-clés {bois} est façonné à la main autour d’un tube en laiton de 7 mm.'],
+  'Porte-clés sifflet': ['Porte-clés sifflet {bois}, avec une petite cachette dans son tube central.',
+    'Un sifflet {bois} qui cache bien son jeu : son tube central renferme une petite cachette.',
+    'Façonné à la main {bois}, ce porte-clés fait aussi sifflet et garde un petit secret dans son tube.'],
+  'Décapsuleur': ['Décapsuleur façonné à la main {bois}.',
+    'Un décapsuleur {bois} avec une belle prise en main, pour l’apéro.',
+    'Utile et chaleureux : ce décapsuleur {bois} met le veinage en valeur.'],
+  'Décapsuleur avec colorette': ['Décapsuleur façonné à la main {bois}, avec une colorette dans un bois contrasté.',
+    'Un décapsuleur {bois} rehaussé d’une colorette qui apporte un joli contraste.'],
+  'Bouchon de vin': ['Bouchon de vin tourné à la main {bois}.',
+    'Un bouchon {bois} pour refermer joliment une bouteille entamée.',
+    'Petite idée cadeau : un bouchon de vin façonné à la main {bois}.'],
+  'Pot à crayons': ['Pot à crayons tourné à la main {bois}.',
+    'Un pot à crayons {bois} pour mettre de l’ordre et de la chaleur sur le bureau.',
+    'Façonné à la main {bois}, ce pot accueille crayons, stylos ou pinceaux.'],
+  'Stylo': ['Stylo tourné à la main {bois}, équipé d’une cartouche d’encre noire.',
+    'Un stylo {bois} agréable en main, livré avec une cartouche d’encre noire.',
+    'Écrire avec du bois entre les doigts : ce stylo {bois} est façonné à la main, avec une cartouche d’encre noire.'],
+  '': ['Pièce façonnée à la main {bois}.', 'Une création unique {bois}, réalisée avec soin.']
+};
+const enBois = e => !e || e === 'Essence inconnue' ? 'en bois' : 'en ' + e.toLocaleLowerCase('fr');
+const texteBase = (cat, essence, tube, n) => { const l = TEXTES[cat] || TEXTES['']; return l[n % l.length].replace('{bois}', enBois(essence)).replace('{tube}', tube); };
+const nomBase = (cat, essence) => cat ? ({ 'Décapsuleur avec colorette': 'Décapsuleur' }[cat] || cat) + ' ' + enBois(essence) : '';
+// Menu des essences, proposition de nom et de description
+function aider(b, nouvelle) {
+  const f = b.querySelector('form'), e = f.elements;
+  const choix = e.essence_choix, autre = e.essence, ligne = autre.closest('label');
+  let n = Math.floor(Math.random() * 3), nomAuto = '', texteAuto = '';
+  const maj = () => {
+    ligne.hidden = choix.value !== '+';
+    if (choix.value !== '+') autre.value = choix.value;
+    b.querySelector('#l-tube').hidden = e.categorie.value !== 'Vase';
+    if (!nouvelle) return;
+    const cat = e.categorie.value;
+    if (e.nom.value === nomAuto) e.nom.value = nomAuto = nomBase(cat, autre.value.trim());
+    if (e.description.value === texteAuto) e.description.value = texteAuto = cat ? texteBase(cat, autre.value.trim(), e.tube.value, n) : '';
+  };
+  [choix, e.categorie, e.tube].forEach(x => x.addEventListener('change', maj));
+  autre.addEventListener('change', maj);
+  b.querySelector('#proposer').onclick = () => {
+    if (e.description.value.trim() && e.description.value !== texteAuto && !confirm('Remplacer ta description actuelle ?')) return;
+    e.description.value = texteAuto = texteBase(e.categorie.value, autre.value.trim(), e.tube.value, ++n);
+  };
+  maj();
+}
+
 function editerArticle(id) {
   const a = id ? article(id) : { disponibilite: 'en stock', visible: 'oui', quantite: '1' };
   const v = k => a[k] || (a[k] === 0 ? 0 : '');
-  editer(id ? 'Article n° ' + esc(id) : 'Nouvel article (numéro automatique)',
+  editer(id ? 'Création n° ' + esc(id) : 'Nouvelle création (numéro automatique)',
     champ('nom', 'Nom', v('nom')) + champ('categorie', 'Catégorie', v('categorie'), 'select', [['', '—']].concat(categories().map(c => [c, c]))) + champ('prix', 'Prix (€)', v('prix').toString().replace(/[^\d.,]/g, '')) + champ('quantite', 'Quantité en stock', v('quantite'), 'number') +
     champ('disponibilite', 'Disponibilité', v('disponibilite'), 'select', [['en stock', 'En stock'], ['sur commande', 'Sur commande'], ['épuisé', 'Épuisé'], ['ancien', 'Ancienne création']]) +
     champ('visible', 'Visible sur le site', v('visible'), 'select', [['oui', 'Oui'], ['non', 'Non']]) +
-    champ('essence', 'Essence', v('essence')) + champ('dimensions', 'Dimensions', v('dimensions')) + champ('finition', 'Finition', v('finition')) +
+    champ('essence_choix', 'Essence', essences().includes(v('essence')) || !v('essence') ? v('essence') : '+', 'select', [['', '—']].concat(essences().map(x => [x, x]), [['+', 'Autre (je l’écris)']])) + champ('essence', 'Autre essence', v('essence')) + champ('dimensions', 'Dimensions', v('dimensions')) + champ('finition', 'Finition', v('finition')) +
     champ('ordre', 'Mise en avant (1 = accueil)', v('ordre'), 'select', [['', '—'], ['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['5', '5']]) +
-    champ('cout_fabrication', 'Coût de fabrication (€, privé)', v('cout_fabrication')) + champ('description', 'Description', v('description'), 'textarea'),
+    champ('cout_fabrication', 'Coût de fabrication (€, privé)', v('cout_fabrication')) +     '<label id="l-tube">Tube en verre (profondeur)<select name="tube"><option value="10">10 cm</option><option value="12"' + (/12 ?cm de prof/.test(v('description')) ? ' selected' : '') + '>12 cm</option></select></label>' +
+    '<button type="button" id="proposer">✨ Proposer un autre texte</button>' + champ('description', 'Description', v('description'), 'textarea'),
     'photo', v('photo').toString().split(/[\s,;]+/).filter(Boolean).join('\n'),
-    (c, photos) => agir('article_sauver', { id: id || '', champs: c, photos: photos }));
+    (c, photos) => { delete c.essence_choix; delete c.tube; agir('article_sauver', { id: id || '', champs: c, photos: photos }); });
+  aider($('#boite'), !id);
 }
 function editerMarche(ref) {
   const m = D.marches.find(x => x.ref === ref) || { date: aujourdhui(), public: 'oui' };
@@ -383,10 +451,12 @@ const PAGES = {
     const liens = [['Voir le site', base], ['Instagram', 'https://www.instagram.com/artisan_willbwa/'], ['Gmail', 'https://mail.google.com/mail/' + compte],
       ['Mes feuilles Google', 'https://docs.google.com/spreadsheets/' + compte], ['Apps Script', 'https://script.google.com/home' + compte], ['Search Console', 'https://search.google.com/search-console' + compte]];
     p.innerHTML = '<div class="carte ' + (n ? 'attente' : 'ok') + '"><div class="tete"><h3>' + (n ? n + ' commande' + (n > 1 ? 's' : '') + ' en attente' : 'Aucune commande en attente') + '</h3><button data-a="commandes">Voir les commandes</button></div></div>' +
+      '<div class="carte"><div class="tete"><div><div class="soft">Portefeuille total</div><div class="somme">' + eur(D.argent.liquide + D.argent.banque) + '</div><div class="soft">Liquide ' + eur(D.argent.liquide) + ' · Banque ' + eur(D.argent.banque) + '</div></div><button data-a="argent">Voir l’argent</button></div></div>' +
       '<h2>Mon logo</h2><div class="grille" style="align-items:stretch">' + logos.map(l => '<div class="carte logo"><img src="' + l[0] + '?v=20261204" alt="' + l[1] + '"><b>' + l[1] + '</b><span class="soft">' + l[2] + '</span><div class="boutons"><button class="or" data-a="image" data-r="' + l[0] + '">Copier</button><a class="btn" href="' + l[0] + '" download="' + l[3] + '">Télécharger</a></div></div>').join('') + '</div>' +
       '<h2>Mes infos</h2><div class="carte">' + infos.map((x, i) => '<div class="info-ligne"><div><span class="soft">' + x[0] + '</span><br><b>' + esc(x[1]) + '</b></div><button data-a="texte" data-r="' + i + '">Copier</button></div>').join('') + '</div>' +
       '<h2>Raccourcis</h2><div class="boutons">' + liens.map(l => '<a class="btn" href="' + esc(l[1]) + '" target="_blank" rel="noopener">' + l[0] + '</a>').join('') + '</div>';
     brancher(p, {
+      argent: () => { onglet = 'argent'; scrollTo(0, 0); afficher(); },
       commandes: () => { onglet = 'commandes'; filtre = 'en attente'; afficher(); },
       texte: r => navigator.clipboard.writeText(infos[r][1]).then(() => info('Copié : ' + infos[r][1]), () => info('Copie impossible : sélectionne le texte à la main.', true)),
       image: r => {
@@ -419,7 +489,7 @@ const PAGES = {
   },
   fiches(p) {
     if (!D.fiches) { p.innerHTML = '<p>Pour utiliser les fiches, mets d’abord à jour le script Google.</p>'; return; }
-    p.innerHTML = '<p class="soft">Les petits mots à glisser avec tes créations. Une même fiche peut servir pour plusieurs articles.</p>' +
+    p.innerHTML = '<p class="soft">Les petits mots à glisser avec tes créations. Une même fiche peut servir pour plusieurs créations.</p>' +
       '<div class="boutons" style="margin:0 0 12px"><button class="or" data-a="nouveau">+ Nouvelle fiche</button></div>' +
       (D.fiches.map(f => { const m = modeleFiche(f); return '<div class="carte"><h3>' + esc(f.nom) + '</h3><div class="soft">' + m.nom + ' · ' + m.n + ' par feuille A4</div><div class="boutons"><button class="vert" data-a="imprimer" data-r="' + esc(f.ref) + '">Imprimer / PDF</button><button data-a="modifier" data-r="' + esc(f.ref) + '">Modifier</button><button data-a="copier" data-r="' + esc(f.ref) + '">Copier</button><button class="rouge" data-a="supprimer" data-r="' + esc(f.ref) + '">Supprimer</button></div></div>'; }).join('') || '<p class="soft">Aucune fiche.</p>');
     brancher(p, {
@@ -433,9 +503,9 @@ const PAGES = {
     p.innerHTML = '<p class="soft">Pour les ventes qui ne passent pas par le site : marché, à la maison, cadeau.</p>' +
       '<div class="carte"><div class="grille"><label>Date<input id="v-date" type="date" value="' + esc(panier.date || aujourdhui()) + '"></label><label>Lieu<input id="v-lieu" list="lieux" value="' + esc(panier.lieu) + '" placeholder="Choisis ou écris"><datalist id="lieux">' + lieux.map(x => '<option value="' + esc(x) + '">').join('') + '</datalist></label></div>' +
       '<div class="boutons">' + ['liquide', 'banque', 'offert'].map(m => '<button data-a="mode" data-r="' + m + '" class="' + (panier.mode === m ? 'on' : '') + '">' + NOMS_MODE[m] + '</button>').join('') + '</div>' +
-      '<form id="f-num" style="display:flex;gap:8px;margin-top:12px"><input id="numero" inputmode="numeric" placeholder="N° de l’article" aria-label="Numéro de l’article" autocomplete="off"><button class="or" type="submit">Ajouter</button></form><div id="apercu" class="soft"></div></div>' +
+      '<form id="f-num" style="display:flex;gap:8px;margin-top:12px"><input id="numero" inputmode="numeric" placeholder="N° de la création" aria-label="Numéro de la création" autocomplete="off"><button class="or" type="submit">Ajouter</button></form><div id="apercu" class="soft"></div></div>' +
       '<div class="boutons" style="margin:0 0 12px"><button data-a="report">Reporter ma feuille</button><button data-a="imprimer">Imprimer la feuille vierge</button></div>' +
-      (panier.lignes.length ? '<div class="carte defile"><table><tr><th>Article</th><th>Qté</th><th>Prix pièce</th><th>Payé</th><th></th></tr>' + panier.lignes.map((l, i) => {
+      (panier.lignes.length ? '<div class="carte defile"><table><tr><th>Création</th><th>Qté</th><th>Prix pièce</th><th>Payé</th><th></th></tr>' + panier.lignes.map((l, i) => {
         const a = article(l.id);
         return '<tr data-i="' + i + '"><td><span class="num">' + esc(l.id) + '</span> ' + esc(a ? a.nom : '?') + '</td><td><input class="court" data-c="quantite" type="number" min="1" value="' + l.quantite + '"></td><td><input class="court" data-c="prix" inputmode="decimal" value="' + esc(l.prix) + '"></td><td><select data-c="paiement" style="width:auto">' +
           ['liquide', 'banque', 'offert'].map(m => '<option value="' + m + '"' + (l.paiement === m ? ' selected' : '') + '>' + NOMS_MODE[m] + '</option>').join('') + '</select></td><td><button class="rouge" data-a="oter" data-r="' + i + '" aria-label="Retirer">✕</button></td></tr>';
@@ -475,13 +545,13 @@ const PAGES = {
     form('#f-en', 'entree_ajouter'); form('#f-dep', 'depense_ajouter'); form('#f-tr', 'transfert_ajouter');
     brancher(p, {
       vente: r => sur('Supprimer cette vente ?', () => agir('vente_supprimer', { ref: r })),
-      vcmd: r => { const c = D.commandes.find(x => x.ref === r); sur('Cette vente vient d’une commande' + (c ? ' de ' + c.client : '') + '. Supprimer TOUTE la commande, avec tous ses articles ? Les pièces retournent en stock.', () => agir('commande_supprimer', { ref: r })); },
+      vcmd: r => { const c = D.commandes.find(x => x.ref === r); sur('Cette vente vient d’une commande' + (c ? ' de ' + c.client : '') + '. Supprimer TOUTE la commande, avec toutes ses créations ? Les pièces retournent en stock.', () => agir('commande_supprimer', { ref: r })); },
       dep: r => sur('Supprimer cette dépense ?', () => agir('depense_supprimer', { ref: r })),
       tr: r => sur('Supprimer cette ligne ?', () => agir('transfert_supprimer', { ref: r }))
     });
   },
   articles(p) {
-    p.innerHTML = '<div class="boutons" style="margin:0 0 12px"><button class="or" data-a="nouveau">+ Nouvel article</button></div><input id="cherche" type="search" placeholder="Chercher un nom ou un numéro" aria-label="Chercher" style="margin-bottom:12px"><div id="liste">' +
+    p.innerHTML = '<div class="boutons" style="margin:0 0 12px"><button class="or" data-a="nouveau">+ Nouvelle création</button></div><input id="cherche" type="search" placeholder="Chercher un nom ou un numéro" aria-label="Chercher" style="margin-bottom:12px"><div id="liste">' +
       parNumero().map(a => '<div class="carte article" data-t="' + esc((a.id + ' ' + a.nom + ' ' + a.categorie).toLowerCase()) + '">' + vignette(a.photo) + '<div><span class="num">' + esc(a.id) + '</span> <b>' + esc(a.nom) + '</b><br><span class="soft">' + eur(nombre(String(a.prix).replace(/[^\d.,]/g, ''))) + ' · ' + esc(a.disponibilite) + (a.disponibilite === 'en stock' && a.quantite !== '' ? ' : ' + esc(a.quantite) : '') + (a.visible === 'oui' ? '' : ' · masqué') + '</span></div><button data-a="modifier" data-r="' + esc(a.id) + '">Modifier</button></div>').join('') + '</div>';
     $('#cherche').oninput = e => { const q = e.target.value.toLowerCase().trim(); p.querySelectorAll('[data-t]').forEach(c => { c.hidden = !c.dataset.t.includes(q); }); };
     brancher(p, { nouveau: () => editerArticle(), modifier: editerArticle });
