@@ -467,7 +467,7 @@ function ajusterFiche(el) {
   return el.scrollHeight <= el.clientHeight + 1;
 }
 function editerFiche(ref, copie) {
-  const f = Object.assign({ nom: '', titre: 'Merci pour ton achat !', texte: '', essence: 'oui', format: 'moyenne' }, D.fiches.find(x => x.ref === ref));
+  const f = Object.assign({ nom: '', titre: 'Merci pour votre achat !', texte: '', essence: 'oui', format: 'moyenne' }, D.fiches.find(x => x.ref === ref));
   if (copie) f.nom += ' (copie)';
   const b = ouvrirBoite('<h2 style="margin-top:0">' + (ref && !copie ? 'Modifier la fiche' : 'Nouvelle fiche') + '</h2><form><div class="grille">' +
     champ('nom', 'Nom (pour toi)', f.nom) + champ('format', 'Taille', f.format, 'select', Object.keys(MODELES).map(k => [k, MODELES[k].nom])) +
@@ -504,7 +504,7 @@ function imprimerFiche(ref) {
 async function imprimerAffiche() {
   const c = D.contact || {}, zone = $('#impression');
   zone.innerHTML = '<style>@page{size:A4;margin:10mm}</style><div class="affiche"><img class="a-logo" src="logo-large.png?v=20261204" alt="Willbwa">' +
-    '<div class="a-titre">Retrouve mes créations<br>en ligne</div><img class="a-qr" src="qr-site.png" alt="QR code du site"><div class="a-scan">Scanne-moi avec ton téléphone</div>' +
+    '<div class="a-titre">Retrouvez mes créations<br>en ligne</div><img class="a-qr" src="qr-site.png" alt="QR code du site"><div class="a-scan">Scannez-moi avec votre téléphone</div>' +
     '<div class="a-url">willbwa.github.io/willbwa</div><div class="a-contact">' + [c.telephone, c.email, c.instagram && 'Instagram ' + c.instagram].filter(Boolean).map(esc).join('<br>') + '</div></div>';
   await Promise.all([...zone.querySelectorAll('img')].map(i => i.decode().catch(() => {})));
   print();
@@ -526,10 +526,18 @@ const PAGES = {
       '<div class="carte"><div class="tete"><div><div class="soft">Portefeuille total</div><div class="somme">' + eur(D.argent.liquide + D.argent.banque) + '</div><div class="soft">Liquide ' + eur(D.argent.liquide) + ' · Banque ' + eur(D.argent.banque) + '</div></div><button data-a="argent">Voir l’argent</button></div></div>' +
       '<h2>Mon logo</h2><div class="grille" style="align-items:stretch">' + logos.map(l => '<div class="carte logo"><img src="' + l[0] + '?v=20261204" alt="' + l[1] + '"><b>' + l[1] + '</b><span class="soft">' + l[2] + '</span><div class="boutons"><button class="or" data-a="image" data-r="' + l[0] + '">Copier</button><a class="btn" href="' + l[0] + '" download="' + l[3] + '">Télécharger</a></div></div>').join('') + '</div>' +
       '<h2>Affiche pour mon stand</h2><div class="carte"><p style="margin:0">Une feuille A4 avec ton logo et un QR code vers ton site.</p><div class="boutons"><button class="or" data-a="affiche">Imprimer / PDF</button></div></div>' +
+      '<h2>Script Google (pour les mises à jour)</h2><div class="carte"><p style="margin:0">Le dernier <b>Code.gs</b>, à coller dans Apps Script quand je te le demande.</p><div class="boutons"><button class="or" data-a="script">Copier le script</button><a class="btn" href="Code.gs" download="Code pour Google.txt">Télécharger</a></div></div>' +
       '<h2>Mes infos</h2><div class="carte">' + infos.map((x, i) => '<div class="info-ligne"><div><span class="soft">' + x[0] + '</span><br><b>' + esc(x[1]) + '</b></div><button data-a="texte" data-r="' + i + '">Copier</button></div>').join('') + '</div>' +
       '<h2>Raccourcis</h2><div class="boutons">' + liens.map(l => '<a class="btn" href="' + esc(l[1]) + '" target="_blank" rel="noopener">' + l[0] + '</a>').join('') + '</div>';
     brancher(p, {
       affiche: imprimerAffiche,
+      script: () => {
+        const rate = () => info('Copie impossible : utilise Télécharger.', true);
+        try {
+          const texte = fetch('Code.gs', { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error(); return r.text(); }).then(t => new Blob([t], { type: 'text/plain' }));
+          navigator.clipboard.write([new ClipboardItem({ 'text/plain': texte })]).then(() => info('Script copié : dans Code.gs, fais Ctrl+A puis Ctrl+V.'), rate);
+        } catch (e) { rate(); }
+      },
       argent: () => { onglet = 'argent'; scrollTo(0, 0); afficher(); },
       commandes: () => { onglet = 'commandes'; filtre = 'en attente'; afficher(); },
       texte: r => navigator.clipboard.writeText(infos[r][1]).then(() => info('Copié : ' + infos[r][1]), () => info('Copie impossible : sélectionne le texte à la main.', true)),
