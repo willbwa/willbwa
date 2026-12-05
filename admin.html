@@ -73,6 +73,10 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 .pancarte>div:first-child{transform:rotate(180deg);border-top:.2mm dotted #999}
 .pancarte img{width:27mm;height:auto}.pancarte .p-titre{font-size:14pt;font-weight:700;line-height:1.15;margin-top:1mm;overflow-wrap:anywhere}.pancarte .p-prix{font-size:22pt;font-weight:700;color:#6b3d1c;line-height:1.2}
 .ligne-pan{display:grid;grid-template-columns:auto 1fr 120px;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}.ligne-pan input{margin:0;min-width:0}.ligne-pan input[type=checkbox]{width:auto}
+.planche-lst{display:grid;grid-template-columns:repeat(3,62mm);grid-auto-rows:66mm;gap:2mm;justify-content:center;align-content:start;break-after:page}.planche-lst:last-child{break-after:auto}
+.vue{box-sizing:border-box;border:.2mm solid #999;border-radius:2mm;padding:2mm;display:flex;flex-direction:column;align-items:center;text-align:center;overflow:hidden;break-inside:avoid;font-size:8.5pt;line-height:1.2}
+.vue img,.vue .sans-p{width:100%;height:39mm;flex:none;object-fit:contain}.vue .sans-p{display:flex;align-items:center;justify-content:center;background:#f1ece3;color:#666}
+.vue .v-num{font-size:15pt;font-weight:700;margin:1mm 0 .5mm}.vue .v-nom{max-height:2.4em;overflow:hidden}.vue .v-info{font-weight:700;margin-top:auto}
 #impression{display:none}
 @media print{
   body{background:#fff;color:#000}body>*:not(#impression){display:none!important}#impression{display:block}
@@ -618,6 +622,28 @@ function choisirPancartes() {
   };
 }
 
+/* ---------- Liste avec photos : pour associer chaque étiquette à la bonne création en déballant ---------- */
+async function imprimerListePhotos() {
+  const liste = aVendreDetail();                       // en stock ou sur commande, une case par pièce à lettre
+  if (!liste.length) return info('Aucune création en stock à imprimer.', true);
+  info('Chargement des photos…', false, true);
+  const cartes = liste.map(a => {
+    const m = String(a.photo || '').match(/[-\w]{25,}/), [n, l] = String(a.id).split('-'), q = dispo(a);
+    const nom = l ? a.nom.replace(' – pièce ' + l, '') : a.nom;
+    return '<div class="vue">' + (m ? '<img alt="" src="https://drive.google.com/thumbnail?id=' + m[0] + '&sz=w600">' : '<div class="sans-p">pas de photo</div>') +
+      '<div class="v-num">N° ' + esc(n) + (l ? ' ' + esc(l) : '') + '</div><div class="v-nom">' + esc(nom) + '</div>' +
+      '<div class="v-info">' + [boisEtiquette(a), eur(nombre(a.prix)), q > 1 ? q + ' pièces' : ''].filter(Boolean).map(esc).join(' · ') + '</div></div>';
+  });
+  const zone = $('#impression');
+  zone.innerHTML = '<style>@page{size:A4;margin:10mm}</style>' + Array.from({ length: Math.ceil(cartes.length / 12) }, (x, i) => '<div class="planche-lst">' + cartes.slice(i * 12, i * 12 + 12).join('') + '</div>').join('');
+  let manquantes = 0;
+  await Promise.all([...zone.querySelectorAll('img')].map(i => Promise.race([i.decode(), new Promise((ok, ko) => setTimeout(ko, 20000))]).catch(() => {
+    manquantes++; i.replaceWith(Object.assign(document.createElement('div'), { className: 'sans-p', textContent: 'photo non chargée' }));
+  })));
+  if (manquantes) info(manquantes + ' photo(s) n’ont pas pu être chargées.', true); else $('#info').hidden = true;
+  print();
+}
+
 /* ---------- Pages ---------- */
 const sur = (texte, action) => { if (confirm(texte)) action(); };
 const PAGES = {
@@ -742,10 +768,10 @@ const PAGES = {
   },
   articles(p) {
     const nouvelles = etiquettes().reduce((s, e) => s + combien(e), 0);
-    p.innerHTML = '<div class="boutons" style="margin:0 0 12px"><button class="or" data-a="nouveau">+ Nouvelle création</button><button data-a="etiquettes">🏷️ Étiquettes à imprimer' + (nouvelles ? ' (' + nouvelles + ' nouvelle' + (nouvelles > 1 ? 's' : '') + ')' : '') + '</button><button data-a="pancartes">🪧 Pancartes de prix</button></div><input id="cherche" type="search" placeholder="Chercher un nom ou un numéro" aria-label="Chercher" style="margin-bottom:12px"><div id="liste">' +
+    p.innerHTML = '<div class="boutons" style="margin:0 0 12px"><button class="or" data-a="nouveau">+ Nouvelle création</button><button data-a="etiquettes">🏷️ Étiquettes à imprimer' + (nouvelles ? ' (' + nouvelles + ' nouvelle' + (nouvelles > 1 ? 's' : '') + ')' : '') + '</button><button data-a="pancartes">🪧 Pancartes de prix</button><button data-a="photos">📷 Liste avec photos</button></div><input id="cherche" type="search" placeholder="Chercher un nom ou un numéro" aria-label="Chercher" style="margin-bottom:12px"><div id="liste">' +
       parNumero().map(a => '<div class="carte article" data-t="' + esc((a.id + ' ' + a.nom + ' ' + a.categorie).toLowerCase()) + '">' + vignette(a.photo) + '<div><span class="num">' + esc(a.id) + '</span> <b>' + esc(a.nom) + '</b><br><span class="soft">' + eur(nombre(String(a.prix).replace(/[^\d.,]/g, ''))) + ' · ' + esc(a.disponibilite) + (a.disponibilite === 'en stock' && a.quantite !== '' ? ' : ' + esc(a.quantite) : '') + (lirePieces(a).length ? ' · pièces au choix : ' + (libres(a).map(p => p.l).join(', ') || 'plus aucune') : '') + (a.visible === 'oui' ? '' : ' · masqué') + '</span></div><button data-a="modifier" data-r="' + esc(a.id) + '">Modifier</button></div>').join('') + '</div>';
     $('#cherche').oninput = e => { const q = e.target.value.toLowerCase().trim(); p.querySelectorAll('[data-t]').forEach(c => { c.hidden = !c.dataset.t.includes(q); }); };
-    brancher(p, { nouveau: () => editerArticle(), modifier: editerArticle, etiquettes: () => choisirEtiquettes(), pancartes: choisirPancartes });
+    brancher(p, { nouveau: () => editerArticle(), modifier: editerArticle, etiquettes: () => choisirEtiquettes(), pancartes: choisirPancartes, photos: imprimerListePhotos });
   },
   marches(p) {
     p.innerHTML = '<div class="boutons" style="margin:0 0 12px"><button class="or" data-a="nouveau">+ Nouveau marché</button></div>' +
