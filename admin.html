@@ -377,6 +377,49 @@ const enBois = e => !e || e === 'Essence inconnue' ? 'en bois' : 'en ' + e.toLoc
 const texteBase = (cat, essence, tube, n) => { const l = TEXTES[cat] || TEXTES['']; return l[n % l.length].replace('{bois}', enBois(essence)).replace('{tube}', tube); };
 const nomBase = (cat, essence) => cat ? ({ 'Décapsuleur avec colorette': 'Décapsuleur' }[cat] || cat) + ' ' + enBois(essence) : '';
 // Menu des essences, proposition de nom et de description
+/* ---------- Dimensions : des cases selon la catégorie, le texte « Ø » s’écrit tout seul ---------- */
+const HAUT_ET_DIAMETRES = [['Hauteur', 'Hauteur'], ['Ø à la base', 'Diamètre à la base'], ['Ø en partie haute', 'Diamètre en partie haute']];
+const LONGUEUR = [['Longueur totale', 'Longueur totale (métal compris)']];
+const LONGUEUR_ET_METAL = LONGUEUR.concat([['Ø partie métallique', 'Diamètre de la partie métallique']]);
+const MESURES = { 'Vase': HAUT_ET_DIAMETRES, 'Pot à crayons': HAUT_ET_DIAMETRES, 'Bougeoir': HAUT_ET_DIAMETRES, 'Porte-clés': LONGUEUR, 'Porte-clés sifflet': LONGUEUR,
+  'Bouchon de vin': LONGUEUR, 'Décapsuleur': LONGUEUR_ET_METAL, 'Décapsuleur avec colorette': LONGUEUR_ET_METAL };
+// Relit un texte de dimensions. « complet » = tout a été compris, on peut cacher le texte
+function lireMesures(texte, modele) {
+  const valeurs = {};
+  let complet = true;
+  String(texte || '').split('/').map(x => x.trim()).filter(Boolean).forEach(bout => {
+    const m = bout.match(/^(.+?)\s*:\s*(\d+(?:[.,]\d+)?)\s*(?:cm)?$/i);
+    let nom = m ? sansAccent(m[1]).replace(/\s+/g, ' ') : '';
+    if (nom === 'longueur' || nom === 'longeur') nom = sansAccent('Longueur totale');
+    const k = m && modele.find(x => sansAccent(x[0]) === nom || (x[0] === 'Ø partie métallique' && /^ø partie met+al+ique$/.test(nom)));
+    if (k && !(k[0] in valeurs)) valeurs[k[0]] = m[2].replace('.', ','); else complet = false;
+  });
+  return { valeurs: valeurs, complet: complet };
+}
+function casesDimensions(b) {
+  const e = b.querySelector('form').elements, texte = e.dimensions, ligne = texte.closest('label'), depart = texte.value;
+  const zone = document.createElement('div'); zone.className = 'grille'; zone.id = 'mesures'; zone.style.gridColumn = '1/-1';
+  ligne.insertAdjacentElement('afterend', zone);
+  let modele, saisies = {};
+  const dessiner = () => {
+    const m = MESURES[e.categorie.value] || null;
+    if (m === modele) return;
+    modele = m;
+    if (!m) { zone.innerHTML = ''; zone.hidden = true; zone.style.display = 'none'; ligne.hidden = false; return; }
+    const lu = lireMesures(texte.value, m);
+    Object.assign(saisies, lu.valeurs);
+    ligne.hidden = lu.complet; zone.hidden = false; zone.style.display = '';
+    zone.innerHTML = m.map(x => '<label>' + x[1] + ' (cm)<input data-m="' + esc(x[0]) + '" inputmode="decimal" value="' + esc(saisies[x[0]] || '') + '" placeholder="ex. 8,5"></label>').join('');
+    zone.querySelectorAll('input').forEach(i => { i.oninput = () => {
+      saisies[i.dataset.m] = i.value.replace(/cm/i, '').trim().replace('.', ',');
+      const t = modele.filter(x => saisies[x[0]]).map(x => x[0] + ' : ' + saisies[x[0]] + ' cm').join(' / ');
+      texte.value = t || (lu.complet ? '' : depart); ligne.hidden = !!t || lu.complet;
+    }; });
+  };
+  [e.categorie_choix, e.categorie].forEach(x => x.addEventListener('change', dessiner));
+  dessiner();
+}
+
 function aider(b, nouvelle) {
   const f = b.querySelector('form'), e = f.elements;
   const choix = e.essence_choix, autre = e.essence, ligne = autre.closest('label');
@@ -453,6 +496,7 @@ function editerArticle(id) {
     'photo', v('photo').toString().split(/[\s,;]+/).filter(Boolean).join('\n'),
     (c, photos) => { delete c.essence_choix; delete c.categorie_choix; delete c.tube; agir('article_sauver', { id: id || '', champs: c, photos: photos, pieces: zone.nouvelles, retirer_pieces: zone.retirer }); });
   aider($('#boite'), !id);
+  casesDimensions($('#boite'));
   const zone = zonePieces($('#boite'), id, a);
 }
 function editerMarche(ref) {
