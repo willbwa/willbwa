@@ -64,9 +64,8 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 .planche-etq{display:grid;grid-template-columns:repeat(2,80mm);grid-auto-rows:30mm;justify-content:center;break-after:page}.planche-etq:last-child{break-after:auto}
 .etq{display:grid;grid-template-columns:1fr 1fr;box-sizing:border-box;height:30mm;border:.2mm dashed #999;color:#2b1a0e;font-family:Georgia,serif;text-align:center;break-inside:avoid}
 .etq>div{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;box-sizing:border-box;height:29.6mm;padding:1.5mm}
-.etq .e-prix{padding-left:7mm}.etq .e-num{padding-right:7mm;border-left:.2mm dotted #999}
-.etq i{position:absolute;top:13mm;width:4mm;height:4mm;border:.2mm solid #999;border-radius:50%}.etq .e-prix i{left:2mm}.etq .e-num i{right:2mm}
-.etq img{width:27mm;height:auto}.etq .e-montant{font-size:15pt;font-weight:700;color:#6b3d1c;white-space:nowrap}.etq .e-petit{font-size:7pt;line-height:1.2;max-height:2.4em;overflow:hidden}.etq .e-ref{font-size:13pt;font-weight:700;margin-bottom:1mm}
+.etq .e-num{border-left:.2mm dotted #999}
+.etq img{width:27mm;height:auto}.etq .e-montant{font-size:15pt;font-weight:700;color:#6b3d1c;white-space:nowrap}.etq .e-petit{font-size:7pt;line-height:1.2;max-height:2.4em;overflow:hidden}.etq .e-bois{font-size:8.5pt;font-weight:700;line-height:1.15;max-height:2.3em;overflow:hidden}.etq .e-ref{font-size:13pt;font-weight:700;margin-bottom:1mm}
 .choix-etq{display:flex;gap:10px;align-items:flex-start;font-weight:400;padding:7px 0;border-bottom:1px solid var(--line)}.choix-etq input{width:auto;margin-top:4px}
 #impression{display:none}
 @media print{
@@ -535,9 +534,14 @@ function etiquettes() {
   return liste;
 }
 const combien = (e, toutes) => e.lettres ? (toutes ? e.lettres : e.neuves).length : toutes ? e.total : e.neuves;
+// Essence de la création, suivie de celle de la colorette si le nom la précise
+function boisEtiquette(a) {
+  const c = String(a.nom).match(/colorette en ([^–(,]+)/i);
+  return [/inconnue/i.test(a.essence) ? '' : a.essence, c && 'colorette ' + c[1].trim()].filter(Boolean).join(', ');
+}
 function htmlEtiquette(a, lettre) {
-  return '<div class="etq"><div class="e-prix"><i></i><img src="logo-large.png?v=20261204" alt="Willbwa"><div class="e-montant">' + eur(nombre(a.prix)) + '</div><div class="e-petit">' + esc(a.essence || '') + '</div></div>' +
-    '<div class="e-num"><i></i><div class="e-ref">N° ' + esc(a.id) + (lettre ? ' ' + esc(lettre) : '') + '</div><div class="e-petit">' + esc(a.nom) + '</div></div></div>';
+  return '<div class="etq"><div class="e-prix"><img src="logo-large.png?v=20261204" alt="Willbwa"><div class="e-montant">' + eur(nombre(a.prix)) + '</div><div class="e-bois">' + esc(boisEtiquette(a)) + '</div></div>' +
+    '<div class="e-num"><div class="e-ref">N° ' + esc(a.id) + (lettre ? ' ' + esc(lettre) : '') + '</div><div class="e-petit">' + esc(a.nom) + '</div></div></div>';
 }
 function choisirEtiquettes(toutes) {
   const liste = etiquettes(), nouvelles = liste.reduce((s, e) => s + combien(e), 0), total = liste.reduce((s, e) => s + combien(e, true), 0);
@@ -546,7 +550,7 @@ function choisirEtiquettes(toutes) {
   const b = ouvrirBoite('<h2 style="margin-top:0">Étiquettes à imprimer</h2><div class="boutons"><button data-v="" class="' + (toutes ? '' : 'on') + '">Seulement les nouvelles (' + nouvelles + ')</button><button data-v="1" class="' + (toutes ? 'on' : '') + '">Toutes (' + total + ')</button></div>' +
     (lignes.length ? '<p><button id="e-tout">Tout cocher / décocher</button></p>' : '<p class="soft">Aucune nouvelle étiquette. Choisis « Toutes » pour réimprimer.</p>') +
     lignes.map(e => '<label class="choix-etq"><input type="checkbox" checked data-id="' + esc(e.a.id) + '"><span><span class="num">' + esc(e.a.id) + '</span> ' + esc(e.a.nom) + '<br><span class="soft">' + combien(e, toutes) + ' étiquette' + (combien(e, toutes) > 1 ? 's' : '') + (e.lettres ? ' : ' + (toutes ? e.lettres : e.neuves).join(', ') : '') + '</span></span></label>').join('') +
-    '<p id="e-total"></p><p class="soft">Papier cartonné A4, échelle 100 %. Découpe sur les tirets, plie sur les pointillés, perce le rond si tu mets une ficelle.</p>' +
+    '<p id="e-total"></p><p class="soft">Papier cartonné A4, échelle 100 %. Découpe sur les tirets et plie sur les pointillés.</p>' +
     '<div class="boutons"><button class="vert" id="e-ok">Imprimer / PDF</button><button data-fermer>Retour</button></div>');
   const cases_ = [...b.querySelectorAll('[data-id]')];
   const choisies = () => lignes.filter((e, i) => cases_[i].checked);
