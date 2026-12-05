@@ -102,7 +102,7 @@ function liste(anc) {
   const l = src.filter(p => (filtre === 'Tout' || (filtre === 'Pièces uniques' ? p.reste === 1 : p.categorie === filtre)) && (p.nom + ' ' + p.description + ' ' + p.essence + ' ' + p.finition + ' ' + p.categorie).toLowerCase().includes(q));
   $('#grille').innerHTML = l.length ? l.map((p, i) => carte(p, anc, i)).join('') : '<p class="vide">' + (src.length ? 'Aucune création ne correspond à votre recherche.' : motif ? 'Pas de pièce disponible dans cette catégorie pour le moment. Regardez les <a href="anciennes.html">anciennes créations</a> ou <a href="contact.html">écrivez-moi</a> pour une création personnalisée.' : 'Les créations arrivent bientôt.') + '</p>';
   $('#grille').querySelectorAll('button[data-id]').forEach(b => b.onclick = () => { sel[b.dataset.id] = Math.min(maxi(b.dataset.id), (sel[b.dataset.id] || 0) + 1); maj();
-    const p = data.catalogue.find(x => String(x.id) === b.dataset.id); if (p) suivreStatistique('ajout_selection', p); toast('« ' + (p ? p.nom : 'Article') + ' » ajouté. Vous pouvez préciser votre choix dans votre sélection.'); });
+    const p = data.catalogue.find(x => String(x.id) === b.dataset.id); if (p) suivreStatistique('ajout_selection', p); toast('« ' + (p ? p.nom : 'Article') + ' » ajouté à votre sélection.'); });
   branche(anc);
 }
 
@@ -201,7 +201,7 @@ function ouvrir(id, anc) {
   const info = esc(p.description) + (car ? '<ul class="car">' + car + '</ul>' : '') + (anc ? (etat ? '<br><b>' + etat + '</b>' : '')
     : '<br><b class="prix">' + eur(p.prix) + '</b>' + (p.reste === 1 ? ' · Pièce unique' : p.reste > 1 ? ' · Il en reste ' + p.reste : '') + (etat ? ' · <b>' + etat + '</b>' : ''));
   const pied = choix ? grillePieces(p) : anc ? '<a class="btn" href="projet.html?creation=' + encodeURIComponent(p.nom) + '">Je veux une création personnalisée</a>'
-    : (p.etat === 'reserve' || p.disponibilite === 'épuisé') ? '' : (p.reste === 1 ? '' : '<input class="com" id="v-com" maxlength="200" placeholder="Précision (facultatif) : lequel voulez-vous ? Décrivez-le ou donnez son numéro" aria-label="Précision pour ' + esc(p.nom) + '" value="' + esc(com[id] || '') + '">') + '<button class="btn" id="v-ajout" type="button">Ajouter à ma sélection</button>';
+    : (p.etat === 'reserve' || p.disponibilite === 'épuisé') ? '' : (p.reste === 1 ? '' : '<input class="com" id="v-com" maxlength="200" placeholder="Précision (facultatif)" aria-label="Précision pour ' + esc(p.nom) + '" value="' + esc(com[id] || '') + '">') + '<button class="btn" id="v-ajout" type="button">Ajouter à ma sélection</button>';
   visu(p.nom, f, info, pied, 0);
   if (choix) branchePieces(p, f);
   if ($('#v-ajout')) $('#v-ajout').onclick = () => {
@@ -284,7 +284,7 @@ function maj() {
   $('#lignes').innerHTML = ids.map(id => {
     const p = article(id); t += p.prix * sel[id];
     if (id.includes('-')) return '<div class="art"><div class="ligne"><img class="p-mini" src="' + esc(img(p.photo, 120)) + '" alt=""><span>' + esc(p.nom) + '</span><button data-m="' + esc(id) + '" aria-label="Retirer ' + esc(p.nom) + '">✕</button><span>' + eur(p.prix) + '</span></div></div>';
-    return '<div class="art"><div class="ligne"><span>' + esc(p.nom) + '</span><button data-m="' + esc(id) + '" aria-label="Retirer un">−</button><span>' + sel[id] + '</span><button data-p="' + esc(id) + '" aria-label="Ajouter un">+</button><span>' + eur(p.prix * sel[id]) + '</span></div><input class="com" data-c="' + esc(id) + '" maxlength="200" placeholder="Précision (facultatif) : lequel voulez-vous ? Décrivez-le ou donnez son numéro" aria-label="Précision pour ' + esc(p.nom) + '" value="' + esc(com[id] || '') + '"></div>';
+    return '<div class="art"><div class="ligne"><span>' + esc(p.nom) + '</span><button data-m="' + esc(id) + '" aria-label="Retirer un">−</button><span>' + sel[id] + '</span><button data-p="' + esc(id) + '" aria-label="Ajouter un">+</button><span>' + eur(p.prix * sel[id]) + '</span></div><input class="com" data-c="' + esc(id) + '" maxlength="200" placeholder="Précision (facultatif)" aria-label="Précision pour ' + esc(p.nom) + '" value="' + esc(com[id] || '') + '"></div>';
   }).join('');
   $('#lignes').querySelectorAll('.com').forEach(i => { i.oninput = () => { com[i.dataset.c] = i.value; sauve(); }; });
   $('#total').textContent = 'Total des articles : ' + eur(t);
