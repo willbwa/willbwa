@@ -249,7 +249,7 @@ function doPost(e) {
     const verrou = LockService.getScriptLock(); verrou.waitLock(20000);
     try {
       const cache = CacheService.getScriptCache(), cle = 'rl_' + email;
-      if (cache.get(cle)) throw new Error('Une demande vient d’être envoyée. Réessaie dans quelques minutes.');
+      if (cache.get(cle)) throw new Error('Une demande vient d’être envoyée. Réessayez dans quelques minutes.');
       const rep = d.type === 'contact' ? contact_(d, email) : d.type === 'projet' ? projet_(d, email) : reservation_(d, email);
       cache.put(cle, '1', 120);
       return json_(rep);
@@ -352,16 +352,16 @@ function reservation_(d, email) {
   const lignes = Object.keys(demandes).map(id => {
     const p = cat[base_(id)], q = demandes[id].q, reste = reste_(p), lettre = lettreId_(id);
     if (aPieces_(p)) {
-      if (!lettre) throw new Error('Choisis ta pièce sur la photo pour « ' + p.nom + ' » (actualise la page).');
+      if (!lettre) throw new Error('Choisissez votre pièce sur la photo pour « ' + p.nom + ' » (actualisez la page).');
       if (q > 1 || bas_(p.disponibilite) !== 'en stock' || !libres_(p).some(x => x.l === lettre)) throw new Error('« ' + nomPiece_(p.nom, lettre) + ' » n’est plus disponible.');
-    } else if (lettre) throw new Error('Actualise la page puis refais ta sélection.');
+    } else if (lettre) throw new Error('Actualisez la page puis refaites votre sélection.');
     else if (reste !== null && q > reste) throw new Error(reste === 0 ? '« ' + p.nom + ' » n’est plus disponible.' : 'Il ne reste que ' + reste + ' × « ' + p.nom + ' ».');
     return { id: id, nom: nomPiece_(p.nom, lettre), q: q, prix: Number(p.prix) || 0, com: demandes[id].com };   // le prix vient du Sheet, jamais du navigateur
   });
-  if (!lignes.length) throw new Error('Ta sélection est vide.');
+  if (!lignes.length) throw new Error('Votre sélection est vide.');
   const marche = remise === 'marche' ? net_(d.marche, 120) : '', adresse = remise === 'envoi' ? net_(d.adresse, 250) : '';
-  if (remise === 'marche' && !marche) throw new Error('Choisis un marché.');
-  if (remise === 'envoi' && !adresse) throw new Error('Indique ton adresse pour l’envoi.');
+  if (remise === 'marche' && !marche) throw new Error('Choisissez un marché.');
+  if (remise === 'envoi' && !adresse) throw new Error('Indiquez votre adresse pour l’envoi.');
   const total = lignes.reduce((s, l) => s + l.q * l.prix, 0);
   const txt = lignes.map(l => l.q + ' × ' + l.nom + ' (' + (l.q * l.prix).toFixed(2) + ' €)' + (l.com ? ' — précision : ' + l.com : '')).join('\n');
   const ref = ref_();
@@ -384,8 +384,8 @@ function reservation_(d, email) {
       (tel ? '\nTéléphone : ' + tel : '') + (note ? '\nMessage : ' + note : '') + '\n\nLe PDF joint est à imprimer.\nTon espace privé : ' + ADMIN_URL };
   if (pdf) mail.attachments = [pdf];
   const ok1 = envoyerMail_(mail);
-  const ok2 = envoyerMail_({ to: email, replyTo: cfg.contact_public || cfg.email_reception, name: 'Willbwa', subject: 'Willbwa : ta demande n° ' + num,
-    body: 'Bonjour ' + client + ',\n\nMerci ! Voici ta demande n° ' + num + ' :\n' + resume + '\n\nCe n’est pas encore une commande : je te réponds rapidement pour la confirmer.\n\nWillbwa · ' + SITE_URL,
+  const ok2 = envoyerMail_({ to: email, replyTo: cfg.contact_public || cfg.email_reception, name: 'Willbwa', subject: 'Willbwa : votre demande n° ' + num,
+    body: 'Bonjour ' + client + ',\n\nMerci ! Voici votre demande n° ' + num + ' :\n' + resume + '\n\nCe n’est pas encore une commande : je vous réponds rapidement pour la confirmer.\n\nWillbwa · ' + SITE_URL,
     htmlBody: mailClientHtml_(cfg, client, lignes, remise, marche, adresse, note, num) });
   return { ok: true, emailsOk: ok1 && ok2, numero: num };
 }
@@ -399,9 +399,9 @@ function mailClientHtml_(cfg, client, lignes, remise, marche, adresse, note, num
   const lig = lignes.map(l => '<tr><td style="' + F + 'padding:10px 0;border-bottom:1px solid #e8dac2;font-size:15px;color:#3a2616">' + l.q + ' × <b>' + e(l.nom) + '</b>' +
     (l.com ? '<br><span style="font-size:13px;color:#6f5a45">Précision : ' + e(l.com) + '</span>' : '') + '</td>' +
     '<td align="right" style="' + F + 'padding:10px 0;border-bottom:1px solid #e8dac2;font-size:15px;color:#3a2616;white-space:nowrap">' + eur(l.q * l.prix) + '</td></tr>').join('');
-  const suite = remise === 'marche' ? 'Je te retrouve au marché <b>' + e(marche) + '</b>. Tu paies sur place : pense à prendre du liquide.'
-    : remise === 'domicile' ? 'Tu viens chercher ta commande chez moi : on convient ensemble d’un moment, et tu paies sur place.'
-    : 'Ta commande sera envoyée par la poste. Je te donne les frais d’envoi et mon numéro de compte pour le virement dans mon prochain message' + (adresse ? ' (adresse d’envoi : ' + e(adresse) + ')' : '') + '.';
+  const suite = remise === 'marche' ? 'Je vous retrouve au marché <b>' + e(marche) + '</b>. Vous payez sur place : pensez à prendre du liquide.'
+    : remise === 'domicile' ? 'Vous venez chercher votre commande chez moi : on convient ensemble d’un moment, et vous payez sur place.'
+    : 'Votre commande sera envoyée par la poste. Je vous donne les frais d’envoi et mon numéro de compte pour le virement dans mon prochain message' + (adresse ? ' (adresse d’envoi : ' + e(adresse) + ')' : '') + '.';
   const ligneContact = (nom, val) => val ? '<tr><td style="' + F + 'padding:3px 14px 3px 0;font-size:14px;color:#6f5a45">' + nom + '</td><td style="' + F + 'padding:3px 0;font-size:14px;color:#3a2616">' + val + '</td></tr>' : '';
   const bouton = (url, txt, fond, texte) => '<a href="' + url + '" style="' + F + 'display:inline-block;padding:12px 22px;margin:4px 6px 4px 0;border-radius:6px;background:' + fond + ';color:' + texte + ';font-size:15px;font-weight:bold;text-decoration:none">' + txt + '</a>';
   const tel = String(cfg.telephone || '').trim();
@@ -409,18 +409,18 @@ function mailClientHtml_(cfg, client, lignes, remise, marche, adresse, note, num
     '<tr><td align="center" style="background:#f5e9d6;padding:22px 20px 18px;border-bottom:4px solid #6b3d1c">' +
     '<img src="' + SITE_URL + 'logo-large.png?v=20261204" width="300" alt="Willbwa, créations artisanales en bois" style="display:block;width:300px;max-width:100%;height:auto"></td></tr>' +
     '<tr><td style="padding:26px 24px 8px"><div style="' + F + 'font-size:20px;font-weight:bold;color:#3a2616">Merci ' + e(client) + ' !</div>' +
-    '<p style="' + F + 'font-size:15px;line-height:1.5;color:#3a2616;margin:10px 0 0">J’ai bien reçu ta demande de réservation' + (num ? ' <b>n° ' + num + '</b>' : '') + '. La voici :</p></td></tr>' +
+    '<p style="' + F + 'font-size:15px;line-height:1.5;color:#3a2616;margin:10px 0 0">J’ai bien reçu votre demande de réservation' + (num ? ' <b>n° ' + num + '</b>' : '') + '. La voici :</p></td></tr>' +
     '<tr><td style="padding:6px 24px"><table role="presentation" width="100%" style="border-collapse:collapse">' + lig +
     '<tr><td style="' + F + 'padding:12px 0;font-size:16px;font-weight:bold;color:#3a2616">Total</td><td align="right" style="' + F + 'padding:12px 0;font-size:16px;font-weight:bold;color:#6b3d1c">' + eur(total) + '</td></tr></table></td></tr>' +
     '<tr><td style="padding:6px 24px"><p style="' + F + 'font-size:15px;line-height:1.5;color:#3a2616;margin:6px 0">' + suite + '</p>' +
-    (note ? '<p style="' + F + 'font-size:14px;line-height:1.5;color:#6f5a45;margin:6px 0">Ton message : ' + e(note) + '</p>' : '') + '</td></tr>' +
-    '<tr><td style="padding:10px 24px"><div style="' + F + 'background:#f1e3cb;border-radius:6px;padding:12px 14px;font-size:14px;line-height:1.5;color:#6b3d1c">Ce n’est pas encore une commande : je te réponds très vite pour la confirmer. Tu peux répondre directement à ce message.</div></td></tr>' +
+    (note ? '<p style="' + F + 'font-size:14px;line-height:1.5;color:#6f5a45;margin:6px 0">Votre message : ' + e(note) + '</p>' : '') + '</td></tr>' +
+    '<tr><td style="padding:10px 24px"><div style="' + F + 'background:#f1e3cb;border-radius:6px;padding:12px 14px;font-size:14px;line-height:1.5;color:#6b3d1c">Ce n’est pas encore une commande : je vous réponds très vite pour la confirmer. Vous pouvez répondre directement à ce message.</div></td></tr>' +
     '<tr><td style="padding:14px 24px 4px"><div style="' + F + 'font-size:15px;font-weight:bold;color:#3a2616;margin-bottom:6px">Me contacter</div><table role="presentation" style="border-collapse:collapse">' +
     ligneContact('Téléphone', tel ? '<a href="tel:' + e(tel.replace(/[^\d+]/g, '')) + '" style="color:#6b3d1c">' + e(tel) + '</a>' : '') +
     ligneContact('E-mail', cfg.contact_public ? '<a href="mailto:' + e(cfg.contact_public) + '" style="color:#6b3d1c">' + e(cfg.contact_public) + '</a>' : '') +
     ligneContact('Localisation', cfg.commune ? e(cfg.commune) : '') + '</table></td></tr>' +
     '<tr><td style="padding:12px 24px 26px">' + bouton(SITE_URL, 'Voir le site', '#b9822f', '#1b1208') + bouton(INSTA_URL, 'Instagram @artisan_willbwa', '#6b3d1c', '#ffffff') + '</td></tr>' +
-    '</table><p style="' + F + 'text-align:center;font-size:12px;color:#6f5a45;margin:14px 0 0">Tu reçois ce message parce que tu as fait une demande de réservation sur ' + SITE_URL.replace('https://', '') + '</p></div>';
+    '</table><p style="' + F + 'text-align:center;font-size:12px;color:#6f5a45;margin:14px 0 0">Vous recevez ce message parce que vous avez fait une demande de réservation sur ' + SITE_URL.replace('https://', '') + '</p></div>';
 }
 
 /* ================= PDF de la commande, à imprimer ================= */
@@ -466,7 +466,7 @@ function mailCadre_(cfg, contenu) {
     ligneContact('E-mail', cfg.contact_public ? '<a href="mailto:' + e(cfg.contact_public) + '" style="color:#6b3d1c">' + e(cfg.contact_public) + '</a>' : '') +
     ligneContact('Localisation', cfg.commune ? e(cfg.commune) : '') + '</table></td></tr>' +
     '<tr><td style="padding:12px 24px 26px">' + bouton(SITE_URL, 'Voir le site', '#b9822f', '#1b1208') + bouton(INSTA_URL, 'Instagram @artisan_willbwa', '#6b3d1c', '#ffffff') + '</td></tr>' +
-    '</table><p style="' + F + 'text-align:center;font-size:12px;color:#6f5a45;margin:14px 0 0">Tu reçois ce message parce que tu as fait une demande sur ' + SITE_URL.replace('https://', '') + '</p></div>';
+    '</table><p style="' + F + 'text-align:center;font-size:12px;color:#6f5a45;margin:14px 0 0">Vous recevez ce message parce que vous avez fait une demande sur ' + SITE_URL.replace('https://', '') + '</p></div>';
 }
 
 /* ---------- Demandes de projet : création personnalisée à partir d'une pièce, ou projet imaginé ensemble ---------- */
@@ -475,9 +475,9 @@ function projet_(d, email) {
   const LONG = { prenom: 80, creation: 120, projet: 150, usage: 400, modification: 1500, description: 2000, dimensions: 150, bois: 150, budget: 80 };
   const t = n => net_(d[n], LONG[n]);
   const prenom = t('prenom');
-  if (!prenom) throw new Error('Indique ton prénom.');
-  if (creation && !t('modification')) throw new Error('Dis-moi ce que tu aimerais modifier.');
-  if (!creation && (!t('projet') || !t('description'))) throw new Error('Indique ton projet et décris ton idée.');
+  if (!prenom) throw new Error('Indiquez votre prénom.');
+  if (creation && !t('modification')) throw new Error('Dites-moi ce que vous aimeriez modifier.');
+  if (!creation && (!t('projet') || !t('description'))) throw new Error('Indiquez votre projet et décrivez votre idée.');
   // photos : 3 maximum, images seulement, enregistrées dans ton Drive (dossier « Willbwa projets », privé)
   const blobs = [];
   (Array.isArray(d.photos) ? d.photos : []).slice(0, 3).forEach((p, i) => {
@@ -510,12 +510,12 @@ function projet_(d, email) {
   const F = 'font-family:Arial,Helvetica,sans-serif;', e = escH_;
   const lignes = infos.map(x => '<tr><td style="' + F + 'padding:6px 12px 6px 0;font-size:13px;color:#6f5a45;vertical-align:top;white-space:nowrap">' + e(x[0]) + '</td><td style="' + F + 'padding:6px 0;font-size:14px;color:#3a2616">' + e(x[1]).replace(/\n/g, '<br>') + '</td></tr>').join('');
   const contenu = '<tr><td style="padding:26px 24px 8px"><div style="' + F + 'font-size:20px;font-weight:bold;color:#3a2616">Merci ' + e(prenom) + ' !</div>' +
-    '<p style="' + F + 'font-size:15px;line-height:1.5;color:#3a2616;margin:10px 0 0">J’ai bien reçu ta demande de projet. Voici ce que tu m’as indiqué :</p></td></tr>' +
+    '<p style="' + F + 'font-size:15px;line-height:1.5;color:#3a2616;margin:10px 0 0">J’ai bien reçu votre demande de projet. Voici ce que vous m’avez indiqué :</p></td></tr>' +
     '<tr><td style="padding:6px 24px"><table role="presentation" style="border-collapse:collapse">' + lignes + '</table></td></tr>' +
-    '<tr><td style="padding:10px 24px"><div style="' + F + 'background:#f1e3cb;border-radius:6px;padding:12px 14px;font-size:14px;line-height:1.5;color:#6b3d1c">Ceci est une <b>demande de projet</b>, pas une commande. Je regarde si c’est réalisable (et dans quel budget), puis je te réponds par e-mail. Il se peut aussi que ce ne soit pas possible : tu ne t’engages à rien avant que nous soyons d’accord. Tu peux répondre directement à ce message.</div></td></tr>';
-  const ok2 = envoyerMail_({ to: email, replyTo: cfg.contact_public || cfg.email_reception, name: 'Willbwa', subject: 'Willbwa : ta demande de projet',
-    body: 'Bonjour ' + prenom + ',\n\nMerci ! J’ai bien reçu ta demande de projet :\n' + infos.map(x => x[0] + ' : ' + x[1]).join('\n') +
-      '\n\nCeci est une demande de projet, pas une commande : je regarde si c’est réalisable (et dans quel budget) puis je te réponds par e-mail.\n\nWillbwa · ' + SITE_URL,
+    '<tr><td style="padding:10px 24px"><div style="' + F + 'background:#f1e3cb;border-radius:6px;padding:12px 14px;font-size:14px;line-height:1.5;color:#6b3d1c">Ceci est une <b>demande de projet</b>, pas une commande. Je regarde si c’est réalisable (et dans quel budget), puis je vous réponds par e-mail. Il se peut aussi que ce ne soit pas possible : vous ne vous engagez à rien avant que nous soyons d’accord. Vous pouvez répondre directement à ce message.</div></td></tr>';
+  const ok2 = envoyerMail_({ to: email, replyTo: cfg.contact_public || cfg.email_reception, name: 'Willbwa', subject: 'Willbwa : votre demande de projet',
+    body: 'Bonjour ' + prenom + ',\n\nMerci ! J’ai bien reçu votre demande de projet :\n' + infos.map(x => x[0] + ' : ' + x[1]).join('\n') +
+      '\n\nCeci est une demande de projet, pas une commande : je regarde si c’est réalisable (et dans quel budget) puis je vous réponds par e-mail.\n\nWillbwa · ' + SITE_URL,
     htmlBody: mailCadre_(cfg, contenu) });
   return { ok: true, emailsOk: ok1 && ok2 };
 }
@@ -636,8 +636,8 @@ function adminDonnees_() {
 function contactFiche_() { const c = config_(); return { telephone: String(c.telephone || ''), email: String(c.contact_public || ''), instagram: '@artisan_willbwa' }; }
 /* ---------- Petites fiches à glisser avec les créations ---------- */
 const FICHES_DEPART = [
-  ['Sous-verre', 'Merci pour ton achat !', 'Ce sous-verre en bois a été façonné à la main.\nEssuie-le avec un chiffon sec ou à peine humide : pas de trempage ni de lave-vaisselle.\nLe bois est vivant et reste sensible aux chocs : une chute peut le fendre. Prends-en soin !\nUne question ? Contacte-moi.', 'oui', 'moyenne'],
-  ['Stylo Bic', 'Merci pour ton achat !', 'Ce stylo en bois a été façonné à la main.\nProtège-le des chutes et de l’eau : un choc peut abîmer le bois.\nPlus d’encre ? Contacte-moi pour changer la cartouche.', 'oui', 'moyenne'],
+  ['Sous-verre', 'Merci pour votre achat !', 'Ce sous-verre en bois a été façonné à la main.\nEssuyez-le avec un chiffon sec ou à peine humide : pas de trempage ni de lave-vaisselle.\nLe bois est vivant et reste sensible aux chocs : une chute peut le fendre. Prenez-en soin !\nUne question ? Contactez-moi.', 'oui', 'moyenne'],
+  ['Stylo Bic', 'Merci pour votre achat !', 'Ce stylo en bois a été façonné à la main.\nProtégez-le des chutes et de l’eau : un choc peut abîmer le bois.\nPlus d’encre ? Contactez-moi pour changer la cartouche.', 'oui', 'moyenne'],
   ['Petit merci', 'Merci !', 'Merci de soutenir mon travail artisanal.', 'non', 'petite']
 ];
 // Les trois exemples ne sont créés qu’une fois, quand l’onglet n’existe pas encore

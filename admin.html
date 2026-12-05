@@ -176,7 +176,7 @@ function carteCommande(c) {
   return '<article class="carte ' + classe + '" data-t="' + esc(((c.numero || '') + ' ' + c.client).toLowerCase()) + '"><div class="tete"><h3>' + (c.numero ? 'N° ' + esc(c.numero) + ' · ' : '') + esc(c.client) + '</h3><span class="etat">' + (c.etat === 'en attente' ? 'En attente de ta réponse' : c.etat === 'terminée' ? 'Terminée' : 'Annulée') + '</span></div>' +
     '<div class="soft">' + esc(dateFr(c.date)) + '</div>' +
     '<p style="margin:8px 0"><b>' + esc(c.remise) + '</b>' + (c.marche ? ' : ' + esc(c.marche) : '') + (c.adresse ? '<br>Adresse : ' + esc(c.adresse) : '') +
-    (c.telephone ? '<br><a href="tel:' + esc(c.telephone.replace(/[^\d+]/g, '')) + '">' + esc(c.telephone) + '</a>' : '') + (c.email ? '<br><a href="mailto:' + esc(c.email) + '?subject=' + encodeURIComponent('Willbwa : ta commande' + (c.numero ? ' n° ' + c.numero : '')) + '">' + esc(c.email) + '</a>' : '') +
+    (c.telephone ? '<br><a href="tel:' + esc(c.telephone.replace(/[^\d+]/g, '')) + '">' + esc(c.telephone) + '</a>' : '') + (c.email ? '<br><a href="mailto:' + esc(c.email) + '?subject=' + encodeURIComponent('Willbwa : votre commande' + (c.numero ? ' n° ' + c.numero : '')) + '">' + esc(c.email) + '</a>' : '') +
     (c.note ? '<br>Message : <i>' + esc(c.note) + '</i>' : '') + '</p>' + lignes +
     '<div class="tete" style="margin-top:8px"><span class="soft">' + paye.replace(' · ', '') + '</span><span class="gros">Total ' + eur(c.total) + '</span></div>' +
     '<div class="boutons">' + (c.etat === 'en attente' ? '<button class="vert" data-a="finir" data-r="' + esc(c.ref) + '">Terminée et payée</button><button data-a="annuler" data-r="' + esc(c.ref) + '">Annuler</button>' : '') +

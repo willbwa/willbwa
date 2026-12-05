@@ -60,14 +60,14 @@ document.body.insertAdjacentHTML('beforeend', `<footer><p>Par catégorie : <a hr
 <label>Prénom<input name="client" required maxlength="80" autocomplete="given-name"></label>
 <label>E-mail<input name="email" type="email" required maxlength="120" autocomplete="email"></label>
 <label>Téléphone (facultatif)<input name="telephone" type="tel" maxlength="30" autocomplete="tel"></label>
-<label>Comment veux-tu les recevoir ?<select name="remise" id="remise"><option value="marche">Retrait à un marché (paiement sur place)</option><option value="domicile">Retrait chez moi (paiement sur place)</option><option value="envoi">Envoi par la poste (paiement par virement)</option></select></label>
+<label>Comment voulez-vous les recevoir ?<select name="remise" id="remise"><option value="marche">Retrait à un marché (paiement sur place)</option><option value="domicile">Retrait chez moi (paiement sur place)</option><option value="envoi">Envoi par la poste (paiement par virement)</option></select></label>
 <label id="l-marche">Marché<select name="marche" id="sel-marche"></select></label>
 <label id="l-adresse" hidden>Adresse d’envoi<textarea name="adresse" rows="3" maxlength="250"></textarea></label>
 <p class="lead" id="info-envoi" hidden></p>
 <label>Un mot pour moi (facultatif)<textarea name="note" rows="2" maxlength="500"></textarea></label>
 <input class="piege" name="piege" tabindex="-1" autocomplete="off" aria-hidden="true">
 <label style="font-weight:400;display:flex;gap:8px;align-items:flex-start"><input type="checkbox" required style="width:auto;margin-top:5px"><span>J’accepte que mes données servent uniquement à traiter cette réservation. Elles sont effacées automatiquement après <span class="cons-r">12</span> mois.</span></label>
-<p class="lead" style="margin:0">Ce n’est pas encore une commande : je te réponds pour confirmer.</p>
+<p class="lead" style="margin:0">Ce n’est pas encore une commande : je vous réponds pour confirmer.</p>
 <div><button class="btn" type="submit">Envoyer ma réservation</button> <button class="btn alt" type="button" id="fermer">Fermer</button></div>
 <p class="msg" id="m-res" role="status"></p></form></dialog>
 <dialog id="visu"><div class="vtete"><b id="v-titre"></b><button type="button" id="v-fermer" aria-label="Fermer">✕</button></div>
@@ -100,9 +100,9 @@ function liste(anc) {
   $('#chips').querySelectorAll('button').forEach(b => b.onclick = () => { filtre = b.dataset.c; liste(anc); });
   const q = $('#q').value.toLowerCase();
   const l = src.filter(p => (filtre === 'Tout' || (filtre === 'Pièces uniques' ? p.reste === 1 : p.categorie === filtre)) && (p.nom + ' ' + p.description + ' ' + p.essence + ' ' + p.finition + ' ' + p.categorie).toLowerCase().includes(q));
-  $('#grille').innerHTML = l.length ? l.map((p, i) => carte(p, anc, i)).join('') : '<p class="vide">' + (src.length ? 'Aucune création ne correspond à ta recherche.' : motif ? 'Pas de pièce disponible dans cette catégorie pour le moment. Regarde les <a href="anciennes.html">anciennes créations</a> ou <a href="contact.html">écris-moi</a> pour une création personnalisée.' : 'Les créations arrivent bientôt.') + '</p>';
+  $('#grille').innerHTML = l.length ? l.map((p, i) => carte(p, anc, i)).join('') : '<p class="vide">' + (src.length ? 'Aucune création ne correspond à votre recherche.' : motif ? 'Pas de pièce disponible dans cette catégorie pour le moment. Regardez les <a href="anciennes.html">anciennes créations</a> ou <a href="contact.html">écrivez-moi</a> pour une création personnalisée.' : 'Les créations arrivent bientôt.') + '</p>';
   $('#grille').querySelectorAll('button[data-id]').forEach(b => b.onclick = () => { sel[b.dataset.id] = Math.min(maxi(b.dataset.id), (sel[b.dataset.id] || 0) + 1); maj();
-    const p = data.catalogue.find(x => String(x.id) === b.dataset.id); if (p) suivreStatistique('ajout_selection', p); toast('« ' + (p ? p.nom : 'Article') + ' » ajouté. Tu peux préciser ton choix dans ta sélection.'); });
+    const p = data.catalogue.find(x => String(x.id) === b.dataset.id); if (p) suivreStatistique('ajout_selection', p); toast('« ' + (p ? p.nom : 'Article') + ' » ajouté. Vous pouvez préciser votre choix dans votre sélection.'); });
   branche(anc);
 }
 
@@ -126,12 +126,12 @@ const pages = {
   home() {
     recentes();
     const m = aVenir()[0];
-    $('#prochain').innerHTML = m ? bloc(m, true) + '<p><a href="marches.html">Voir tous les marchés</a></p>' : '<p class="vide">Pas de marché annoncé pour le moment. Suis-moi sur Instagram pour être prévenu.</p>';
+    $('#prochain').innerHTML = m ? bloc(m, true) + '<p><a href="marches.html">Voir tous les marchés</a></p>' : '<p class="vide">Pas de marché annoncé pour le moment. Suivez-moi sur Instagram pour être prévenu.</p>';
   },
   creations() { $('#q').oninput = () => liste(false); liste(false); },
   categorie() { $('#q').oninput = () => liste(false); liste(false); },
   anciennes() {
-    if (!$('#encart')) document.querySelector('.tools').insertAdjacentHTML('beforebegin', '<div id="encart" class="encart"><p><b>Chaque morceau de bois est unique.</b> Je peux parfois réaliser des créations dans le même esprit, adaptées à tes envies.</p><a class="btn" href="projet.html">Je veux une création personnalisée</a></div>');
+    if (!$('#encart')) document.querySelector('.tools').insertAdjacentHTML('beforebegin', '<div id="encart" class="encart"><p><b>Chaque morceau de bois est unique.</b> Je peux parfois réaliser des créations dans le même esprit, adaptées à vos envies.</p><a class="btn" href="projet.html">Je veux une création personnalisée</a></div>');
     $('#q').oninput = () => liste(true); liste(true);
   },
   projet() {
@@ -139,14 +139,14 @@ const pages = {
     document.querySelectorAll('[data-for]').forEach(e => { const on = e.dataset.for === mode; e.hidden = !on; e.querySelectorAll('input,textarea').forEach(i => { i.disabled = !on; }); });
     document.querySelectorAll('[data-reqmode]').forEach(i => { i.required = i.dataset.reqmode === mode; });
     $('#p-titre').textContent = cr ? 'Création personnalisée : à partir d’une pièce' : 'Imaginons un projet ensemble';
-    $('#p-intro').textContent = cr ? 'Cette création te plaît, mais tu la voudrais un peu différente ? Dis-moi ce que tu aimerais changer.' : 'Tu as une idée d’objet en bois ? Ce n’est pas forcément quelque chose que j’ai déjà fait : raconte-la-moi, et voyons ensemble ce qui est possible.';
+    $('#p-intro').textContent = cr ? 'Cette création vous plaît, mais vous la voudriez un peu différente ? Dites-moi ce que vous aimeriez changer.' : 'Vous avez une idée d’objet en bois ? Ce n’est pas forcément quelque chose que j’ai déjà fait : racontez-la-moi, et voyons ensemble ce qui est possible.';
     const c = cr ? data.catalogue.find(x => x.nom === cr) : null, f = c ? fotos(c) : [];
-    $('#insp').innerHTML = cr ? '<div class="insp">' + (f.length ? '<img src="' + esc(img(f[0])) + '" alt="' + esc(cr) + '">' : '') + '<div><small>Création qui t’inspire</small><br><b>' + esc(cr) + '</b></div></div>' : '';
+    $('#insp').innerHTML = cr ? '<div class="insp">' + (f.length ? '<img src="' + esc(img(f[0])) + '" alt="' + esc(cr) + '">' : '') + '<div><small>Création qui vous inspire</small><br><b>' + esc(cr) + '</b></div></div>' : '';
     const h = document.querySelector('#f-projet [name=creation]'); if (h) h.value = cr || '';
   },
   marches() {
     const v = aVenir(), p = passes();
-    $('#a-venir').innerHTML = v.length ? v.map(m => bloc(m, true)).join('') : '<p class="vide">Pas de marché annoncé pour le moment. Reviens bientôt ou suis-moi sur Instagram.</p>';
+    $('#a-venir').innerHTML = v.length ? v.map(m => bloc(m, true)).join('') : '<p class="vide">Pas de marché annoncé pour le moment. Revenez bientôt ou suivez-moi sur Instagram.</p>';
     $('#passes').innerHTML = p.length ? p.map(m => bloc(m, false)).join('') : '<p class="vide">Les photos des marchés passés arrivent bientôt.</p>';
   },
   contact() {
@@ -201,18 +201,18 @@ function ouvrir(id, anc) {
   const info = esc(p.description) + (car ? '<ul class="car">' + car + '</ul>' : '') + (anc ? (etat ? '<br><b>' + etat + '</b>' : '')
     : '<br><b class="prix">' + eur(p.prix) + '</b>' + (p.reste === 1 ? ' · Pièce unique' : p.reste > 1 ? ' · Il en reste ' + p.reste : '') + (etat ? ' · <b>' + etat + '</b>' : ''));
   const pied = choix ? grillePieces(p) : anc ? '<a class="btn" href="projet.html?creation=' + encodeURIComponent(p.nom) + '">Je veux une création personnalisée</a>'
-    : (p.etat === 'reserve' || p.disponibilite === 'épuisé') ? '' : (p.reste === 1 ? '' : '<input class="com" id="v-com" maxlength="200" placeholder="Précision (facultatif) : lequel veux-tu ? Décris-le ou donne son numéro" aria-label="Précision pour ' + esc(p.nom) + '" value="' + esc(com[id] || '') + '">') + '<button class="btn" id="v-ajout" type="button">Ajouter à ma sélection</button>';
+    : (p.etat === 'reserve' || p.disponibilite === 'épuisé') ? '' : (p.reste === 1 ? '' : '<input class="com" id="v-com" maxlength="200" placeholder="Précision (facultatif) : lequel voulez-vous ? Décrivez-le ou donnez son numéro" aria-label="Précision pour ' + esc(p.nom) + '" value="' + esc(com[id] || '') + '">') + '<button class="btn" id="v-ajout" type="button">Ajouter à ma sélection</button>';
   visu(p.nom, f, info, pied, 0);
   if (choix) branchePieces(p, f);
   if ($('#v-ajout')) $('#v-ajout').onclick = () => {
     const v = $('#v-com') ? $('#v-com').value.trim() : '';
     if (v) com[id] = v;
     sel[id] = Math.min(maxi(id), (sel[id] || 0) + 1); suivreStatistique('ajout_selection', p); maj(); $('#visu').close();
-    toast('« ' + p.nom + ' » ajouté à ta sélection.');
+    toast('« ' + p.nom + ' » ajouté à votre sélection.');
   };
 }
 function grillePieces(p) {
-  return '<p class="choix-titre"><b>Choisis la pièce qui te plaît.</b> Touche sa photo pour la voir en grand.</p><div class="choix">' + p.pieces.map(x => { const k = p.id + '-' + x.l;
+  return '<p class="choix-titre"><b>Choisissez la pièce qui vous plaît.</b> Touchez sa photo pour la voir en grand.</p><div class="choix">' + p.pieces.map(x => { const k = p.id + '-' + x.l;
     return '<figure class="piece' + (sel[k] ? ' on' : '') + '"><button type="button" class="p-photo" data-voir="' + esc(x.photo) + '" aria-label="Voir la pièce ' + esc(x.l) + ' en grand"><img loading="lazy" src="' + esc(img(x.photo, 320)) + '" alt="Pièce ' + esc(x.l) + '"><b>' + esc(x.l) + '</b></button>' +
       '<button type="button" class="p-choix" data-k="' + esc(k) + '" aria-pressed="' + !!sel[k] + '">' + (sel[k] ? '✓ Choisie' : 'Je choisis la ' + esc(x.l)) + '</button></figure>'; }).join('') +
     '</div><button class="btn" type="button" id="v-selection">Voir ma sélection</button>';
@@ -225,7 +225,7 @@ function branchePieces(p, urls) {
     if (sel[k]) { delete sel[k]; } else { sel[k] = 1; suivreStatistique('ajout_selection', p); }
     b.textContent = sel[k] ? '✓ Choisie' : 'Je choisis la ' + l; b.setAttribute('aria-pressed', !!sel[k]); b.parentNode.classList.toggle('on', !!sel[k]); maj();
   }; });
-  $('#v-selection').onclick = () => { if (!Object.keys(sel).length) { $('#v-selection').textContent = 'Choisis d’abord une pièce'; return; } $('#visu').close(); $('#dlg').showModal(); };
+  $('#v-selection').onclick = () => { if (!Object.keys(sel).length) { $('#v-selection').textContent = 'Choisissez d’abord une pièce'; return; } $('#visu').close(); $('#dlg').showModal(); };
 }
 function branche(anc) {
   const g = $('#grille');
@@ -284,7 +284,7 @@ function maj() {
   $('#lignes').innerHTML = ids.map(id => {
     const p = article(id); t += p.prix * sel[id];
     if (id.includes('-')) return '<div class="art"><div class="ligne"><img class="p-mini" src="' + esc(img(p.photo, 120)) + '" alt=""><span>' + esc(p.nom) + '</span><button data-m="' + esc(id) + '" aria-label="Retirer ' + esc(p.nom) + '">✕</button><span>' + eur(p.prix) + '</span></div></div>';
-    return '<div class="art"><div class="ligne"><span>' + esc(p.nom) + '</span><button data-m="' + esc(id) + '" aria-label="Retirer un">−</button><span>' + sel[id] + '</span><button data-p="' + esc(id) + '" aria-label="Ajouter un">+</button><span>' + eur(p.prix * sel[id]) + '</span></div><input class="com" data-c="' + esc(id) + '" maxlength="200" placeholder="Précision (facultatif) : lequel veux-tu ? Décris-le ou donne son numéro" aria-label="Précision pour ' + esc(p.nom) + '" value="' + esc(com[id] || '') + '"></div>';
+    return '<div class="art"><div class="ligne"><span>' + esc(p.nom) + '</span><button data-m="' + esc(id) + '" aria-label="Retirer un">−</button><span>' + sel[id] + '</span><button data-p="' + esc(id) + '" aria-label="Ajouter un">+</button><span>' + eur(p.prix * sel[id]) + '</span></div><input class="com" data-c="' + esc(id) + '" maxlength="200" placeholder="Précision (facultatif) : lequel voulez-vous ? Décrivez-le ou donnez son numéro" aria-label="Précision pour ' + esc(p.nom) + '" value="' + esc(com[id] || '') + '"></div>';
   }).join('');
   $('#lignes').querySelectorAll('.com').forEach(i => { i.oninput = () => { com[i.dataset.c] = i.value; sauve(); }; });
   $('#total').textContent = 'Total des articles : ' + eur(t);
@@ -308,12 +308,12 @@ async function envoyer(form, corps, msg, apres) {
   try {
     const r = await (await fetch(API, { method: 'POST', body: JSON.stringify(corps) })).json();
     if (!r.ok) throw new Error(r.erreur || 'Erreur');
-    m.className = 'msg ok'; m.textContent = (r.numero ? 'Demande n° ' + r.numero + '. ' : '') + (r.emailsOk === false ? 'Ta demande est bien enregistrée, mais l’e-mail de confirmation n’a pas pu partir.'
-      : corps.type === 'contact' ? 'Merci, ton message a bien été envoyé !' : 'Merci, c’est envoyé ! Tu reçois une confirmation par e-mail.');
+    m.className = 'msg ok'; m.textContent = (r.numero ? 'Demande n° ' + r.numero + '. ' : '') + (r.emailsOk === false ? 'Votre demande est bien enregistrée, mais l’e-mail de confirmation n’a pas pu partir.'
+      : corps.type === 'contact' ? 'Merci, votre message a bien été envoyé !' : 'Merci, c’est envoyé ! Vous recevez une confirmation par e-mail.');
     apres && apres(); form.reset();
   } catch (e) {
     const mail = data.contact && data.contact.email;
-    m.className = 'msg err'; m.textContent = (e.message || 'Envoi impossible') + ' Tu peux aussi m’écrire directement' + (mail ? ' : ' + mail : '.');
+    m.className = 'msg err'; m.textContent = (e.message || 'Envoi impossible') + ' Vous pouvez aussi m’écrire directement' + (mail ? ' : ' + mail : '.');
   } finally { b.disabled = false; }
 }
 if ($('#f-contact')) $('#f-contact').onsubmit = e => { e.preventDefault(); envoyer(e.target, Object.assign(Object.fromEntries(new FormData(e.target)), { type: 'contact' }), '#m-contact'); };
@@ -347,7 +347,7 @@ if ($('#f-projet')) {
     const m = $('#m-projet');
     for (const f of [...e.target.files]) {
       if (fotosProjet.length >= 3) { m.className = 'msg err'; m.textContent = '3 photos maximum.'; break; }
-      try { fotosProjet.push(await reduire(f)); m.textContent = ''; } catch (err) { m.className = 'msg err'; m.textContent = 'Une photo n’a pas pu être lue. Essaie avec une autre.'; }
+      try { fotosProjet.push(await reduire(f)); m.textContent = ''; } catch (err) { m.className = 'msg err'; m.textContent = 'Une photo n’a pas pu être lue. Essayez avec une autre.'; }
     }
     e.target.value = ''; miniaturesProjet();
   };
@@ -377,6 +377,6 @@ fetch(API).then(r => r.json()).then(d => {
   if (JSON.stringify(d) !== JSON.stringify(connu)) demarrer(d);
 }).catch(() => {
   if (connu) return;
-  ['#grille', '#a-venir', '#passes', '#prochain'].forEach(s => { if ($(s)) $(s).innerHTML = '<p class="vide">Impossible de charger les informations pour le moment. Réessaie plus tard ou écris-moi.</p>'; });
+  ['#grille', '#a-venir', '#passes', '#prochain'].forEach(s => { if ($(s)) $(s).innerHTML = '<p class="vide">Impossible de charger les informations pour le moment. Réessayez plus tard ou écrivez-moi.</p>'; });
   if (page === 'contact') pages.contact();
 });
