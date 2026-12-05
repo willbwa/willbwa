@@ -457,7 +457,7 @@ function zonePieces(b, id, a) {
   try { toutes = JSON.parse(a.pieces || '[]') || []; } catch (e) {}
   const grille = b.querySelector('.grille');
   if (!D.version) { grille.insertAdjacentHTML('beforebegin', '<p class="soft">Pour proposer des pièces au choix, mets d’abord à jour le script Google.</p>'); return etat; }
-  grille.insertAdjacentHTML('beforebegin', '<h3>Pièces au choix (facultatif)</h3><p class="soft" style="margin:4px 0">Quand les pièces sont différentes : une photo par pièce, et le client choisit. Photographie-les toutes : le stock devient le nombre de pièces. Colle sur chacune une étiquette avec son numéro et sa lettre.</p><div id="pieces" class="pieces"></div>' +
+  grille.insertAdjacentHTML('beforebegin', '<h3>Pièces au choix (facultatif)</h3><p class="soft" style="margin:4px 0">Quand les pièces sont différentes : une photo par pièce, et le client choisit. Photographie-les toutes : le stock devient le nombre de pièces. Place près de chacune son étiquette (numéro et lettre).</p><div id="pieces" class="pieces"></div>' +
     '<label class="btn" style="display:block;text-align:center;margin:8px 0 16px">📷 Ajouter une photo par pièce<input id="f-pieces" type="file" accept="image/*" multiple hidden></label>');
   const lettre = i => (i < 26 ? '' : String.fromCharCode(64 + Math.floor(i / 26))) + String.fromCharCode(65 + i % 26);
   const montrer = () => {
