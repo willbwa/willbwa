@@ -77,6 +77,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 .vue{box-sizing:border-box;border:.2mm solid #999;border-radius:2mm;padding:2mm;display:flex;flex-direction:column;align-items:center;text-align:center;overflow:hidden;break-inside:avoid;font-size:8.5pt;line-height:1.2}
 .vue img,.vue .sans-p{width:100%;height:39mm;flex:none;object-fit:contain}.vue .sans-p{display:flex;align-items:center;justify-content:center;background:#f1ece3;color:#666}
 .vue .v-num{font-size:15pt;font-weight:700;margin:1mm 0 .5mm}.vue .v-nom{max-height:2.4em;overflow:hidden}.vue .v-info{font-weight:700;margin-top:auto}
+.correcteur{grid-column:1/-1;margin:-4px 0 6px}.correcteur .proposition{border:1px solid var(--line);border-radius:8px;padding:10px;margin-top:8px;background:#fff}.correcteur .proposition p{white-space:pre-wrap;margin:0 0 8px}
 #impression{display:none}
 @media print{
   body{background:#fff;color:#000}body>*:not(#impression){display:none!important}#impression{display:block}
@@ -183,7 +184,7 @@ function afficher() {
 }
 $('#onglets').onclick = e => { const b = e.target.closest('[data-o]'); if (b) { onglet = b.dataset.o; scrollTo(0, 0); afficher(); } };
 function brancher(racine, actions) { racine.querySelectorAll('[data-a]').forEach(b => { b.onclick = () => actions[b.dataset.a](b.dataset.r, b); }); }
-function ouvrirBoite(html) { const b = $('#boite'); document.body.appendChild($('#info')); b.innerHTML = html; if (!b.open) b.showModal(); b.querySelectorAll('[data-fermer]').forEach(x => { x.onclick = () => b.close(); }); return b; }
+function ouvrirBoite(html) { const b = $('#boite'); document.body.appendChild($('#info')); b.innerHTML = html; b.querySelectorAll('textarea').forEach(ajouterCorrecteur); if (!b.open) b.showModal(); b.querySelectorAll('[data-fermer]').forEach(x => { x.onclick = () => b.close(); }); return b; }
 
 /* ---------- Commandes ---------- */
 function carteCommande(c) {
@@ -642,6 +643,47 @@ async function imprimerListePhotos() {
   })));
   if (manquantes) info(manquantes + ' photo(s) n’ont pas pu être chargées.', true); else $('#info').hidden = true;
   print();
+}
+
+/* ---------- Correction des fautes (service gratuit LanguageTool) : propose, tu choisis ---------- */
+const MOTS_A_GARDER = /colorette|willbwa|zebrano|iroko|streamline|padouk|wengé|bubinga/i;   // tes mots et les noms de bois
+async function corriger(texte) {
+  const r = await fetch('https://api.languagetool.org/v2/check', { method: 'POST', body: new URLSearchParams({ text: texte, language: 'fr' }) });
+  if (!r.ok) throw new Error();
+  let sortie = texte, limite = texte.length;
+  const changements = [];
+  (await r.json()).matches.slice().sort((a, b) => b.offset - a.offset).forEach(m => {   // de la fin vers le début
+    const faux = texte.substr(m.offset, m.length), juste = m.replacements && m.replacements[0] && m.replacements[0].value;
+    if (juste === undefined || juste === faux || m.offset + m.length > limite || MOTS_A_GARDER.test(faux)) return;
+    sortie = sortie.slice(0, m.offset) + juste + sortie.slice(m.offset + m.length); limite = m.offset;
+    if (faux.trim() || juste.trim()) changements.unshift([faux, juste]);
+  });
+  return { texte: sortie, changements: changements };
+}
+function ajouterCorrecteur(zone) {
+  zone.lang = 'fr'; zone.spellcheck = true;
+  const bloc = document.createElement('div'); bloc.className = 'correcteur';
+  bloc.innerHTML = '<button type="button">✔ Corriger les fautes</button> <span class="soft">via <a href="https://languagetool.org/fr" target="_blank" rel="noopener">LanguageTool</a> (le texte lui est envoyé)</span><div></div>';
+  (zone.closest('label') || zone).insertAdjacentElement('afterend', bloc);
+  const bouton = bloc.querySelector('button'), vue = bloc.querySelector('div');
+  zone.addEventListener('input', () => { vue.innerHTML = ''; });
+  bouton.onclick = async () => {
+    const avant = zone.value;
+    if (!avant.trim()) { vue.innerHTML = '<p class="soft">Écris d’abord ton texte.</p>'; return; }
+    bouton.disabled = true; vue.innerHTML = '<p class="soft">Correction en cours…</p>';
+    try {
+      const c = await corriger(avant);
+      if (zone.value !== avant) vue.innerHTML = '';
+      else if (!c.changements.length) vue.innerHTML = '<p class="soft">Aucune faute trouvée.</p>';
+      else {
+        vue.innerHTML = '<div class="proposition"><p>' + esc(c.texte) + '</p><p class="soft">Changements : ' + c.changements.map(x => '« ' + esc(x[0].trim() || '(espace)') + ' » → « ' + esc(x[1].trim() || '(rien)') + ' »').join(' ; ') + '</p><div class="boutons"><button type="button" class="vert">Utiliser ce texte</button><button type="button">Garder le mien</button></div></div>';
+        const [oui, non] = vue.querySelectorAll('button');
+        oui.onclick = () => { zone.value = c.texte; zone.dispatchEvent(new Event('input', { bubbles: true })); };
+        non.onclick = () => { vue.innerHTML = ''; };
+      }
+    } catch (e) { vue.innerHTML = '<p class="soft">Correction impossible pour le moment. Réessaie dans une minute.</p>'; }
+    bouton.disabled = false;
+  };
 }
 
 /* ---------- Pages ---------- */
