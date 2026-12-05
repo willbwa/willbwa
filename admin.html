@@ -67,6 +67,12 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 .etq .e-num{border-left:.2mm dotted #999}
 .etq img{width:27mm;height:auto}.etq .e-montant{font-size:15pt;font-weight:700;color:#6b3d1c;white-space:nowrap}.etq .e-petit{font-size:7pt;line-height:1.2;max-height:2.4em;overflow:hidden}.etq .e-bois{font-size:8.5pt;font-weight:700;line-height:1.15;max-height:2.3em;overflow:hidden}.etq .e-ref{font-size:13pt;font-weight:700;margin-bottom:1mm}
 .choix-etq{display:flex;gap:10px;align-items:flex-start;font-weight:400;padding:7px 0;border-bottom:1px solid var(--line)}.choix-etq input{width:auto;margin-top:4px}
+.planche-pan{display:grid;grid-template-columns:repeat(2,90mm);grid-auto-rows:90mm;justify-content:center;break-after:page}.planche-pan:last-child{break-after:auto}
+.pancarte{box-sizing:border-box;height:90mm;border:.2mm dashed #999;color:#2b1a0e;font-family:Georgia,serif;text-align:center;break-inside:avoid}
+.pancarte>div{box-sizing:border-box;height:44.8mm;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2mm 3mm;overflow:hidden}
+.pancarte>div:first-child{transform:rotate(180deg);border-top:.2mm dotted #999}
+.pancarte img{width:27mm;height:auto}.pancarte .p-titre{font-size:14pt;font-weight:700;line-height:1.15;margin-top:1mm;overflow-wrap:anywhere}.pancarte .p-prix{font-size:22pt;font-weight:700;color:#6b3d1c;line-height:1.2}
+.ligne-pan{display:grid;grid-template-columns:auto 1fr 120px;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}.ligne-pan input{margin:0;min-width:0}.ligne-pan input[type=checkbox]{width:auto}
 #impression{display:none}
 @media print{
   body{background:#fff;color:#000}body>*:not(#impression){display:none!important}#impression{display:block}
@@ -541,7 +547,7 @@ function boisEtiquette(a) {
 }
 function htmlEtiquette(a, lettre) {
   return '<div class="etq"><div class="e-prix"><img src="logo-large.png?v=20261204" alt="Willbwa"><div class="e-montant">' + eur(nombre(a.prix)) + '</div><div class="e-bois">' + esc(boisEtiquette(a)) + '</div></div>' +
-    '<div class="e-num"><div class="e-ref">N° ' + esc(a.id) + (lettre ? ' ' + esc(lettre) : '') + '</div><div class="e-petit">' + esc(a.nom) + '</div></div></div>';
+    '<div class="e-num"><div class="e-ref">N° ' + esc(a.id) + (lettre ? ' ' + esc(lettre) : '') + '</div><div class="e-bois">' + esc(boisEtiquette(a)) + '</div><div class="e-petit">' + esc(a.nom) + '</div></div></div>';
 }
 function choisirEtiquettes(toutes) {
   const liste = etiquettes(), nouvelles = liste.reduce((s, e) => s + combien(e), 0), total = liste.reduce((s, e) => s + combien(e, true), 0);
@@ -550,7 +556,7 @@ function choisirEtiquettes(toutes) {
   const b = ouvrirBoite('<h2 style="margin-top:0">Étiquettes à imprimer</h2><div class="boutons"><button data-v="" class="' + (toutes ? '' : 'on') + '">Seulement les nouvelles (' + nouvelles + ')</button><button data-v="1" class="' + (toutes ? 'on' : '') + '">Toutes (' + total + ')</button></div>' +
     (lignes.length ? '<p><button id="e-tout">Tout cocher / décocher</button></p>' : '<p class="soft">Aucune nouvelle étiquette. Choisis « Toutes » pour réimprimer.</p>') +
     lignes.map(e => '<label class="choix-etq"><input type="checkbox" checked data-id="' + esc(e.a.id) + '"><span><span class="num">' + esc(e.a.id) + '</span> ' + esc(e.a.nom) + '<br><span class="soft">' + combien(e, toutes) + ' étiquette' + (combien(e, toutes) > 1 ? 's' : '') + (e.lettres ? ' : ' + (toutes ? e.lettres : e.neuves).join(', ') : '') + '</span></span></label>').join('') +
-    '<p id="e-total"></p><p class="soft">Papier cartonné A4, échelle 100 %. Découpe sur les tirets et plie sur les pointillés.</p>' +
+    '<p id="e-total"></p><p class="soft">Papier cartonné A4, échelle 100 %. Découpe sur les tirets et plie sur les pointillés (ou coupe-y pour mettre le numéro à l’arrière).</p>' +
     '<div class="boutons"><button class="vert" id="e-ok">Imprimer / PDF</button><button data-fermer>Retour</button></div>');
   const cases_ = [...b.querySelectorAll('[data-id]')];
   const choisies = () => lignes.filter((e, i) => cases_[i].checked);
@@ -573,6 +579,42 @@ async function imprimerEtiquettes(choix, toutes) {
     const vu = memoire.lire('wb_etiquettes', {});
     choix.forEach(e => { if (e.lettres) e.m.l = [...new Set(e.m.l.concat(e.lettres))]; else e.m.n = e.total; vu[e.a.id] = e.m; });
     memoire.mettre('wb_etiquettes', vu); b.close(); afficher(); info('C’est retenu.');
+  };
+}
+
+/* ---------- Pancartes de prix à poser devant un groupe : pliées en deux, elles tiennent debout ---------- */
+const TITRES_PANCARTE = { 'Stylo': 'Bics en bois', 'Décapsuleur': 'Décapsuleurs en bois', 'Décapsuleur avec colorette': 'Décapsuleurs avec colorette', 'Bougeoir': 'Bougeoirs en bois', 'Lampe': 'Lampes en bois',
+  'Porte-clés': 'Porte-clés en bois', 'Porte-clés sifflet': 'Porte-clés sifflets', 'Bouchon de vin': 'Bouchons de vin', 'Vase': 'Vases en bois', 'Pot à crayons': 'Pots à crayons', 'Sous-verre': 'Sous-verres en bois' };
+const prixCourt = n => eur(n).replace(',00', '');
+function pancartesProposees() {
+  const groupes = {};
+  parNumero().filter(a => a.disponibilite !== 'ancien' && a.categorie).forEach(a => { const p = nombre(a.prix); (groupes[a.categorie] = groupes[a.categorie] || []).push(p > 0 ? p : 0); });
+  return Object.keys(groupes).sort((a, b) => a.localeCompare(b, 'fr')).map(c => {
+    const p = groupes[c].filter(Boolean), min = Math.min(...p), max = Math.max(...p);
+    return { titre: TITRES_PANCARTE[c] || c, prix: !p.length ? '' : min === max ? prixCourt(min) : 'de ' + prixCourt(min).replace(' €', '') + ' à ' + prixCourt(max) };
+  });
+}
+function htmlPancarte(x) {
+  const face = '<div><img src="logo-large.png?v=20261204" alt="Willbwa"><div class="p-titre">' + esc(x.titre) + '</div><div class="p-prix">' + esc(x.prix) + '</div></div>';
+  return '<div class="pancarte">' + face + face + '</div>';
+}
+function choisirPancartes() {
+  const ligne = x => '<div class="ligne-pan"><input type="checkbox" aria-label="Imprimer cette pancarte"><input class="t" maxlength="40" lang="fr" spellcheck="true" aria-label="Texte" placeholder="Autre pancarte : écris le texte" value="' + esc(x.titre) + '"><input class="px" maxlength="16" aria-label="Prix" placeholder="Prix" value="' + esc(x.prix) + '"></div>';
+  const b = ouvrirBoite('<h2 style="margin-top:0">Pancartes de prix</h2><p class="soft">Coche celles que tu veux. Tu peux changer le texte et le prix avant d’imprimer.</p>' +
+    pancartesProposees().concat([{ titre: '', prix: '' }, { titre: '', prix: '' }]).map(ligne).join('') +
+    '<p id="p-total"></p><p class="soft">6 par feuille A4, sur papier cartonné, échelle 100 %. Découpe sur les tirets et plie sur les pointillés : la pancarte tient debout.</p>' +
+    '<div class="boutons"><button class="vert" id="p-ok">Imprimer / PDF</button><button data-fermer>Retour</button></div>');
+  const lignes = [...b.querySelectorAll('.ligne-pan')];
+  const choisies = () => lignes.filter(l => l.querySelector('[type=checkbox]').checked).map(l => ({ titre: l.querySelector('.t').value.trim(), prix: l.querySelector('.px').value.trim() })).filter(x => x.titre || x.prix);
+  const maj = () => { const n = choisies().length; b.querySelector('#p-total').innerHTML = '<b>' + n + ' pancarte' + (n > 1 ? 's' : '') + ' · ' + Math.ceil(n / 6) + ' feuille' + (n > 6 ? 's' : '') + ' A4</b>'; b.querySelector('#p-ok').disabled = !n; };
+  lignes.forEach(l => { const c = l.querySelector('[type=checkbox]'); c.onchange = maj; l.querySelectorAll('.t,.px').forEach(i => { i.oninput = () => { c.checked = true; maj(); }; }); });
+  maj();
+  b.querySelector('#p-ok').onclick = async () => {
+    const html = choisies().map(htmlPancarte), zone = $('#impression');
+    zone.innerHTML = '<style>@page{size:A4;margin:10mm}</style>' + Array.from({ length: Math.ceil(html.length / 6) }, (x, i) => '<div class="planche-pan">' + html.slice(i * 6, i * 6 + 6).join('') + '</div>').join('');
+    b.close();
+    await Promise.all([...zone.querySelectorAll('img')].map(i => i.decode().catch(() => {})));
+    print();
   };
 }
 
@@ -700,10 +742,10 @@ const PAGES = {
   },
   articles(p) {
     const nouvelles = etiquettes().reduce((s, e) => s + combien(e), 0);
-    p.innerHTML = '<div class="boutons" style="margin:0 0 12px"><button class="or" data-a="nouveau">+ Nouvelle création</button><button data-a="etiquettes">🏷️ Étiquettes à imprimer' + (nouvelles ? ' (' + nouvelles + ' nouvelle' + (nouvelles > 1 ? 's' : '') + ')' : '') + '</button></div><input id="cherche" type="search" placeholder="Chercher un nom ou un numéro" aria-label="Chercher" style="margin-bottom:12px"><div id="liste">' +
+    p.innerHTML = '<div class="boutons" style="margin:0 0 12px"><button class="or" data-a="nouveau">+ Nouvelle création</button><button data-a="etiquettes">🏷️ Étiquettes à imprimer' + (nouvelles ? ' (' + nouvelles + ' nouvelle' + (nouvelles > 1 ? 's' : '') + ')' : '') + '</button><button data-a="pancartes">🪧 Pancartes de prix</button></div><input id="cherche" type="search" placeholder="Chercher un nom ou un numéro" aria-label="Chercher" style="margin-bottom:12px"><div id="liste">' +
       parNumero().map(a => '<div class="carte article" data-t="' + esc((a.id + ' ' + a.nom + ' ' + a.categorie).toLowerCase()) + '">' + vignette(a.photo) + '<div><span class="num">' + esc(a.id) + '</span> <b>' + esc(a.nom) + '</b><br><span class="soft">' + eur(nombre(String(a.prix).replace(/[^\d.,]/g, ''))) + ' · ' + esc(a.disponibilite) + (a.disponibilite === 'en stock' && a.quantite !== '' ? ' : ' + esc(a.quantite) : '') + (lirePieces(a).length ? ' · pièces au choix : ' + (libres(a).map(p => p.l).join(', ') || 'plus aucune') : '') + (a.visible === 'oui' ? '' : ' · masqué') + '</span></div><button data-a="modifier" data-r="' + esc(a.id) + '">Modifier</button></div>').join('') + '</div>';
     $('#cherche').oninput = e => { const q = e.target.value.toLowerCase().trim(); p.querySelectorAll('[data-t]').forEach(c => { c.hidden = !c.dataset.t.includes(q); }); };
-    brancher(p, { nouveau: () => editerArticle(), modifier: editerArticle, etiquettes: () => choisirEtiquettes() });
+    brancher(p, { nouveau: () => editerArticle(), modifier: editerArticle, etiquettes: () => choisirEtiquettes(), pancartes: choisirPancartes });
   },
   marches(p) {
     p.innerHTML = '<div class="boutons" style="margin:0 0 12px"><button class="or" data-a="nouveau">+ Nouveau marché</button></div>' +
