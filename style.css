@@ -127,3 +127,31 @@ details{border-bottom:1px solid var(--line);padding:10px 0;max-width:46em}summar
 .p-photo b{position:absolute;left:6px;top:6px;min-width:30px;height:30px;padding:0 6px;border-radius:99px;display:grid;place-items:center;background:#6b3d1c;color:#fff;font:700 15px var(--h)}
 .p-choix{width:100%;border:0;padding:11px 4px;background:var(--bg);color:var(--ink);font:700 14px var(--h);cursor:pointer}.piece.on .p-choix{background:#2f6b3f;color:#fff}
 .p-mini{width:46px;height:46px;object-fit:cover;border-radius:6px;flex:none}
+
+/* ---------- Photos en portrait (3 sur 4) : la photo remplit son cadre, sans contour ---------- */
+.card .vignette{position:relative;height:auto;flex:0 0 auto;aspect-ratio:3/4;background:var(--line)}
+.card .vignette img{position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;object-fit:cover;object-position:center}
+.card .vignette .sansphoto{position:absolute;inset:0;height:100%;aspect-ratio:auto}
+.sansphoto,.sk-img{aspect-ratio:3/4}
+.vig img{width:165px;height:220px;object-fit:cover}
+.p-photo img{aspect-ratio:3/4;object-fit:cover;background:var(--line)}
+.mini img{width:48px;height:64px}
+.vscene{height:min(72vh,760px)}
+/* une photo en largeur ou carrée reste affichée en entier */
+.card .vignette img.entiere,.vig img.entiere,.p-photo img.entiere{object-fit:contain}
+
+/* ---------- Téléphone : deux créations côte à côte, photos en grand ---------- */
+@media(max-width:600px){
+  .nav{gap:16px;padding:8px 14px}
+  section{padding:28px 12px}main h1{font-size:32px}.lead{margin-bottom:16px}
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .card{border-radius:10px;font-size:15px}
+  .card div{padding:9px;gap:4px}.card h3{font-size:14px;line-height:1.25;overflow-wrap:anywhere}.card small{font-size:12px;line-height:1.35}
+  .card .extrait{-webkit-line-clamp:3}
+  .card .actions-carte{padding:0}.card .actions-carte .btn{font-size:13px;padding:8px 4px}
+  .card>div>a.btn:last-child{font-size:12px}
+  .tools input{flex-basis:100%}
+  #visu{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;border:0;border-radius:0}
+  .vscene{height:min(133.33vw,68vh)}
+  .choix{grid-template-columns:repeat(2,1fr)}
+}

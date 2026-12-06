@@ -75,6 +75,8 @@ document.body.insertAdjacentHTML('beforeend', `<footer><p>Par catégorie : <a hr
 <div class="vminis" id="v-minis"></div><p class="vinfo" id="v-info"></p><div id="v-pied"></div></dialog>`);
 
 /* ---------- Affichage ---------- */
+// Les cadres sont en portrait : une photo en largeur ou carrée n'est pas rognée
+document.addEventListener('load', e => { const i = e.target; if (i.tagName === 'IMG' && i.closest('.vignette,.vig,.p-photo')) i.classList.toggle('entiere', i.naturalWidth > i.naturalHeight * .9); }, true);
 const etiquette = p => p.etat === 'reserve' ? '<span class="badge res">Réservé</span>' : p.etat === 'vendu' ? '<span class="badge ven">Vendu</span>' : p.reste === 1 ? '<span class="badge uni">Pièce unique</span>' : '';
 const toutesFotos = p => [...new Set(fotos(p).concat((p.pieces || []).map(x => x.photo)))];
 const vignette = (p, eager) => { const f = toutesFotos(p); return '<button class="vignette" type="button" aria-label="Voir les photos de ' + esc(p.nom) + '">' +

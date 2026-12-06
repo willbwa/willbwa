@@ -78,6 +78,21 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 .vue img,.vue .sans-p{width:100%;height:39mm;flex:none;object-fit:contain}.vue .sans-p{display:flex;align-items:center;justify-content:center;background:#f1ece3;color:#666}
 .vue .v-num{font-size:15pt;font-weight:700;margin:1mm 0 .5mm}.vue .v-nom{max-height:2.4em;overflow:hidden}.vue .v-info{font-weight:700;margin-top:auto}
 .correcteur{grid-column:1/-1;margin:-4px 0 6px}.correcteur .proposition{border:1px solid var(--line);border-radius:8px;padding:10px;margin-top:8px;background:#fff}.correcteur .proposition p{white-space:pre-wrap;margin:0 0 8px}
+/* photos en portrait */
+.article img,.sans{width:60px;height:80px}#photos img,#photos .sans{width:130px;height:173px;object-fit:cover}.pieces img,.pieces .sans{width:110px;height:147px;object-fit:cover}.piece-cmd img,.piece-cmd .sans{width:60px;height:80px}
+/* téléphone : tous les onglets visibles, fenêtres en plein écran, « Enregistrer » toujours sous le pouce */
+@media screen and (max-width:600px){
+  header{padding:8px 12px;gap:6px}header img{width:30px;height:30px}header b{font-size:16px}header button{padding:6px 9px;font-size:12.5px}
+  nav{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:8px 12px;position:static;overflow:visible}nav button{white-space:normal;padding:9px 3px;font-size:13.5px;line-height:1.2}
+  main{padding:12px 12px 90px}.carte{padding:13px}
+  .outils{display:grid;grid-template-columns:1fr 1fr}.outils button{padding:10px 6px;font-size:14px}
+  #boite{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;border:0;border-radius:0;padding:16px 14px}
+  #boite form>.boutons:last-child{position:sticky;bottom:-16px;z-index:2;background:var(--bg);margin:12px -14px -16px;padding:10px 14px;border-top:1px solid var(--line)}
+  #boite form>.boutons:last-child button{flex:1}
+  #photos,.pieces{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}#photos figure,.pieces figure{width:auto;min-width:0}
+  #photos img,#photos .sans,.pieces img,.pieces .sans{width:100%;height:auto;aspect-ratio:3/4}
+  #photos figcaption,.pieces figcaption{flex-wrap:wrap}#photos p{grid-column:1/-1}
+}
 #impression{display:none}
 @media print{
   body{background:#fff;color:#000}body>*:not(#impression){display:none!important}#impression{display:block}
@@ -854,7 +869,7 @@ const PAGES = {
   },
   articles(p) {
     const nouvelles = etiquettes().reduce((s, e) => s + combien(e), 0);
-    p.innerHTML = '<div class="boutons" style="margin:0 0 12px"><button class="or" data-a="nouveau">+ Nouvelle création</button><button data-a="etiquettes">🏷️ Étiquettes à imprimer' + (nouvelles ? ' (' + nouvelles + ' nouvelle' + (nouvelles > 1 ? 's' : '') + ')' : '') + '</button><button data-a="pancartes">🪧 Pancartes de prix</button><button data-a="photos">📷 Liste avec photos</button></div><input id="cherche" type="search" placeholder="Chercher un nom ou un numéro" aria-label="Chercher" style="margin-bottom:12px"><div id="liste">' +
+    p.innerHTML = '<div class="boutons outils" style="margin:0 0 12px"><button class="or" data-a="nouveau">+ Nouvelle création</button><button data-a="etiquettes">🏷️ Étiquettes à imprimer' + (nouvelles ? ' (' + nouvelles + ' nouvelle' + (nouvelles > 1 ? 's' : '') + ')' : '') + '</button><button data-a="pancartes">🪧 Pancartes de prix</button><button data-a="photos">📷 Liste avec photos</button></div><input id="cherche" type="search" placeholder="Chercher un nom ou un numéro" aria-label="Chercher" style="margin-bottom:12px"><div id="liste">' +
       parNumero().map(a => '<div class="carte article" data-t="' + esc((a.id + ' ' + a.nom + ' ' + a.categorie).toLowerCase()) + '">' + vignette(a.photo) + '<div><span class="num">' + esc(a.id) + '</span> <b>' + esc(a.nom) + '</b><br><span class="soft">' + eur(nombre(String(a.prix).replace(/[^\d.,]/g, ''))) + ' · ' + esc(a.disponibilite) + (a.disponibilite === 'en stock' && a.quantite !== '' ? ' : ' + esc(a.quantite) : '') + (lirePieces(a).length ? ' · pièces au choix : ' + (libres(a).map(p => p.l).join(', ') || 'plus aucune') : '') + (a.visible === 'oui' ? '' : ' · masqué') + '</span></div><button data-a="modifier" data-r="' + esc(a.id) + '">Modifier</button></div>').join('') + '</div>';
     $('#cherche').oninput = e => { const q = e.target.value.toLowerCase().trim(); p.querySelectorAll('[data-t]').forEach(c => { c.hidden = !c.dataset.t.includes(q); }); };
     brancher(p, { nouveau: () => editerArticle(), modifier: editerArticle, etiquettes: () => choisirEtiquettes(), pancartes: choisirPancartes, photos: imprimerListePhotos });
