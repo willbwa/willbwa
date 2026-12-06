@@ -131,6 +131,7 @@ const eur = n => (Number(n) || 0).toFixed(2).replace('.', ',') + ' €';
 const nombre = v => Number(String(v).replace(',', '.'));
 const aujourdhui = () => new Date().toLocaleDateString('sv-SE');
 const dateFr = s => { const m = String(s).match(/^(\d{4})-(\d\d)-(\d\d)(.*)/); return m ? m[3] + '/' + m[2] + '/' + m[1] + m[4] : s; };
+const photoArticle = a => /[-\w]{25,}/.test(String(a.photo || '')) ? a.photo : ((() => { try { return (JSON.parse(a.pieces || '[]') || []).filter(p => p.s !== 'retiree').map(p => p.p)[0]; } catch (e) { return ''; } })() || '');
 const vignette = u => { const m = String(u || '').match(/[-\w]{25,}/); return m ? '<img loading="lazy" alt="" src="https://drive.google.com/thumbnail?id=' + m[0] + '&sz=w160">' : '<span class="sans">pas de photo</span>'; };
 const NOMS_MODE = { liquide: 'Liquide', banque: 'Virement', offert: 'Offert', '': 'Offert' };
 const memoire = {
@@ -345,7 +346,7 @@ function editer(titre, champs, champPhotos, liens, envoyer) {
 // La feuille n’accepte que ces catégories (liste déroulante de l’onglet Catalogue)
 const CATEGORIES = ['Porte-clés', 'Porte-clés sifflet', 'Bougeoir', 'Décapsuleur', 'Décapsuleur avec colorette', 'Bouchon de vin', 'Vase', 'Lampe', 'Pot à crayons', 'Stylo', 'Sous-verre'];
 const categories = () => [...new Set(CATEGORIES.concat(D.articles.map(a => a.categorie).filter(Boolean)))];
-const ESSENCES = ['Abricotier', 'Acacia', 'Aulne', 'Bouleau', 'Bouleau échauffé', 'Buis', 'Cerisier', 'Charme', 'Châtaignier', 'Chêne', 'Chêne fumé', 'Érable', 'Frêne', 'Hêtre', 'Houx', 'If', 'Iroko', 'Lilas', 'Mélèze', 'Merisier', 'Noisetier', 'Noyer', 'Olivier', 'Orme', 'Peuplier', 'Pin', 'Platane', 'Poirier', 'Pommier', 'Prunier', 'Robinier', 'Sapin', 'Saule', 'Sorbier', 'Sureau', 'Tilleul', 'Wengé', 'Zébrano', 'Essence inconnue'];
+const ESSENCES = ['Abricotier', 'Acacia', 'Aulne', 'Bouleau', 'Bouleau échauffé', 'Buis', 'Cerisier', 'Charme', 'Châtaignier', 'Chêne', 'Chêne fumé', 'Érable', 'Frêne', 'Hêtre', 'Houx', 'If', 'Iroko', 'Lilas', 'Mélèze', 'Merisier', 'Noisetier', 'Noyer', 'Olivier', 'Orme', 'Peuplier', 'Pin', 'Platane', 'Poirier', 'Pommier', 'Prunier', 'Robinier', 'Sapin', 'Saule', 'Sorbier', 'Sureau', 'Tilleul', 'Wengé', 'Zébrano', 'Amarante', 'Padouk', 'Bubinga', 'Essence inconnue'];
 const sansAccent = t => String(t).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 const essences = () => {
   const l = ESSENCES.slice();
@@ -395,8 +396,9 @@ const nomBase = (cat, essence) => cat ? ({ 'Décapsuleur avec colorette': 'Déca
 /* ---------- Dimensions : des cases selon la catégorie, le texte « Ø » s’écrit tout seul ---------- */
 const HAUT_ET_DIAMETRES = [['Hauteur', 'Hauteur'], ['Ø à la base', 'Diamètre à la base'], ['Ø en partie haute', 'Diamètre en partie haute']];
 const LONGUEUR = [['Longueur totale', 'Longueur totale (métal compris)']];
+const TOUJOURS_PAREIL = ['Stylo', 'Porte-clés', 'Porte-clés sifflet'];   // même longueur à chaque fois : reprise de la dernière création
 const LONGUEUR_ET_METAL = LONGUEUR.concat([['Ø partie métallique', 'Diamètre de la partie métallique']]);
-const MESURES = { 'Vase': HAUT_ET_DIAMETRES, 'Pot à crayons': HAUT_ET_DIAMETRES, 'Bougeoir': HAUT_ET_DIAMETRES, 'Porte-clés': LONGUEUR, 'Porte-clés sifflet': LONGUEUR,
+const MESURES = { 'Vase': HAUT_ET_DIAMETRES, 'Pot à crayons': HAUT_ET_DIAMETRES, 'Bougeoir': HAUT_ET_DIAMETRES, 'Stylo': LONGUEUR, 'Porte-clés': LONGUEUR, 'Porte-clés sifflet': LONGUEUR,
   'Bouchon de vin': LONGUEUR, 'Décapsuleur': LONGUEUR_ET_METAL, 'Décapsuleur avec colorette': LONGUEUR_ET_METAL };
 // Relit un texte de dimensions. « complet » = tout a été compris, on peut cacher le texte
 function lireMesures(texte, modele) {
@@ -404,6 +406,8 @@ function lireMesures(texte, modele) {
   let complet = true;
   String(texte || '').split('/').map(x => x.trim()).filter(Boolean).forEach(bout => {
     const m = bout.match(/^(.+?)\s*:\s*(\d+(?:[.,]\d+)?)\s*(?:cm)?$/i);
+    const l0 = bout.match(/^(\d+(?:[.,]\d+)?)\s*cm de longueur$/i);
+    if (l0 && !('Longueur totale' in valeurs)) { valeurs['Longueur totale'] = l0[1].replace('.', ','); return; }
     let nom = m ? sansAccent(m[1]).replace(/\s+/g, ' ') : '';
     if (nom === 'longueur' || nom === 'longeur') nom = sansAccent('Longueur totale');
     const k = m && modele.find(x => sansAccent(x[0]) === nom || (x[0] === 'Ø partie métallique' && /^ø partie met+al+ique$/.test(nom)));
@@ -415,12 +419,16 @@ function casesDimensions(b) {
   const e = b.querySelector('form').elements, texte = e.dimensions, ligne = texte.closest('label'), depart = texte.value;
   const zone = document.createElement('div'); zone.className = 'grille'; zone.id = 'mesures'; zone.style.gridColumn = '1/-1';
   ligne.insertAdjacentElement('afterend', zone);
-  let modele, saisies = {};
+  let modele, saisies = {}, auto = '', derniere = '';
   const dessiner = () => {
     const m = MESURES[e.categorie.value] || null;
-    if (m === modele) return;
-    modele = m;
+    if (m === modele && e.categorie.value === derniere) return;
+    modele = m; derniere = e.categorie.value;
     if (!m) { zone.innerHTML = ''; zone.hidden = true; zone.style.display = 'none'; ligne.hidden = false; return; }
+    if (!depart.trim() && TOUJOURS_PAREIL.includes(e.categorie.value) && (!texte.value.trim() || texte.value === auto)) {   // nouvelle création : on reprend la dernière
+      const avant = D.articles.filter(a => a.categorie === e.categorie.value && lireMesures(a.dimensions, m).complet && a.dimensions).sort((x, y) => Number(y.id) - Number(x.id))[0];
+      if (avant) texte.value = auto = avant.dimensions.includes('Longueur totale') ? avant.dimensions : 'Longueur totale : ' + (lireMesures(avant.dimensions, m).valeurs['Longueur totale'] || '') + ' cm';
+    }
     const lu = lireMesures(texte.value, m);
     Object.assign(saisies, lu.valeurs);
     ligne.hidden = lu.complet; zone.hidden = false; zone.style.display = '';
@@ -504,7 +512,7 @@ function editerArticle(id) {
     champ('nom', 'Nom', v('nom')) + champ('categorie_choix', 'Catégorie', v('categorie'), 'select', [['', '—']].concat(categories().map(c => [c, c]), [['+', '➕ Nouvelle catégorie']])) + champ('categorie', 'Nom de la nouvelle catégorie', v('categorie')) + champ('prix', 'Prix (€)', v('prix').toString().replace(/[^\d.,]/g, '')) + champ('quantite', 'Quantité en stock', v('quantite'), 'number') +
     champ('disponibilite', 'Disponibilité', v('disponibilite'), 'select', [['en stock', 'En stock'], ['sur commande', 'Sur commande'], ['épuisé', 'Épuisé'], ['ancien', 'Ancienne création']]) +
     champ('visible', 'Visible sur le site', v('visible'), 'select', [['oui', 'Oui'], ['non', 'Non']]) +
-    champ('essence_choix', 'Essence', essences().includes(v('essence')) || !v('essence') ? v('essence') : '+', 'select', [['', '—']].concat(essences().map(x => [x, x]), [['+', 'Autre (je l’écris)']])) + champ('essence', 'Autre essence', v('essence')) + champ('dimensions', 'Dimensions', v('dimensions')) + champ('finition', 'Finition', v('finition')) +
+    champ('essence_choix', 'Essence', essences().includes(v('essence')) || !v('essence') ? v('essence') : '+', 'select', [['', '—']].concat(essences().map(x => [x, x]), [['+', '➕ Ajouter une essence']])) + champ('essence', 'Nouvelle essence (elle sera dans la liste ensuite)', v('essence')) + champ('dimensions', 'Dimensions', v('dimensions')) + champ('finition', 'Finition', v('finition')) +
     champ('ordre', 'Mise en avant (1 = accueil)', v('ordre'), 'select', [['', '—'], ['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['5', '5']]) +
     champ('cout_fabrication', 'Coût de fabrication (€, privé)', v('cout_fabrication')) +     '<label id="l-tube">Tube en verre (profondeur)<select name="tube"><option value="10">10 cm</option><option value="12"' + (/12 ?cm de prof/.test(v('description')) ? ' selected' : '') + '>12 cm</option></select></label>' +
     '<button type="button" id="proposer">✨ Proposer un autre texte</button>' + champ('description', 'Description', v('description'), 'textarea'),
@@ -512,6 +520,8 @@ function editerArticle(id) {
     (c, photos) => { delete c.essence_choix; delete c.categorie_choix; delete c.tube; agir('article_sauver', { id: id || '', champs: c, photos: photos, pieces: zone.nouvelles, retirer_pieces: zone.retirer }); });
   aider($('#boite'), !id);
   casesDimensions($('#boite'));
+  if (id) { const sup = document.createElement('button'); sup.type = 'button'; sup.className = 'rouge'; sup.textContent = 'Supprimer cette création'; $('#boite form .boutons:last-child').appendChild(sup);
+    sup.onclick = () => sur('Supprimer définitivement la création n° ' + id + ' (' + a.nom + ') ? Pour garder sa trace, mets plutôt « Ancienne création ».', () => agir('article_supprimer', { id: id })); }
   const zone = zonePieces($('#boite'), id, a);
 }
 function editerMarche(ref) {
@@ -745,6 +755,63 @@ function ajouterCorrecteur(zone) {
   };
 }
 
+/* ---------- Journal de caisse et récap de marché, à garder sur papier ---------- */
+function imprimerFeuille(html) {
+  const zone = $('#impression');
+  zone.innerHTML = '<style>@page{size:A4;margin:12mm}</style><img src="logo-large.png?v=20261204" alt="Willbwa" style="width:170px;display:block;margin-bottom:6px">' + html;
+  const im = zone.querySelector('img');
+  if (im.complete) print(); else im.onload = im.onerror = () => print();
+}
+function mouvementsCaisse() {
+  const l = [];
+  (D.entrees || []).slice().reverse().forEach(v => l.push({ date: v.date, txt: v.note || 'Argent ajouté', plus: v.montant, moins: 0, eff: v.vers ? v.montant : 0 }));
+  D.ventes.slice().reverse().forEach(v => l.push({ date: v.date, txt: 'Vente : ' + v.quantite + ' × ' + v.creation + (v.lieu ? ' (' + v.lieu + ')' : '') + (v.mode ? '' : ' [portefeuille non précisé]'), plus: v.quantite * v.prix, moins: 0, eff: v.mode ? v.quantite * v.prix : 0 }));
+  D.depenses.slice().reverse().forEach(v => l.push({ date: v.date, txt: 'Dépense : ' + v.description, plus: 0, moins: v.montant, eff: v.mode ? -v.montant : 0, depense: true }));
+  (D.transferts || []).slice().reverse().forEach(v => l.push({ date: v.date, txt: v.de === 'liquide' ? 'Liquide vers banque' : 'Banque vers liquide', plus: 0, moins: 0, eff: 0, neutre: true }));
+  return l.map((x, i) => Object.assign(x, { i: i })).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.i - b.i);
+}
+function journalCaisse() {
+  const b = ouvrirBoite('<h2 style="margin-top:0">Journal de caisse à imprimer</h2><form><label>Quelles lignes ?<select name="quoi"><option value="dep">Seulement les dépenses</option><option value="tout">Tout (ventes, dépenses, argent ajouté)</option></select></label>' +
+    '<label>À partir du (facultatif)<input name="depuis" type="date"></label><p class="soft">Le solde (liquide + banque) est recalculé après chaque ligne.</p><div class="boutons"><button class="vert" type="submit">Imprimer / PDF</button><button type="button" data-fermer>Retour</button></div></form>');
+  b.querySelector('form').onsubmit = e => {
+    e.preventDefault();
+    const f = Object.fromEntries(new FormData(e.target)); let solde = 0, avant = 0;
+    const lignes = mouvementsCaisse().filter(x => { solde += x.eff; if (f.depuis && x.date < f.depuis) { avant = solde; return false; } return !x.neutre && (f.quoi === 'tout' || x.depense); });
+    let cur = f.depuis ? avant : 0;
+    const corps = mouvementsCaisse().filter(x => !f.depuis || x.date >= f.depuis).map(x => { cur += x.eff; return { x: x, s: cur }; }).filter(r => !r.x.neutre && (f.quoi === 'tout' || r.x.depense));
+    const a = D.argent;
+    b.close();
+    imprimerFeuille('<h2 style="margin:0 0 4px">Journal de caisse</h2><p style="margin:0 0 8px">Imprimé le ' + esc(dateFr(aujourdhui())) + (f.depuis ? ' · depuis le ' + esc(dateFr(f.depuis)) : '') + '</p>' +
+      '<table><tr><th>Date</th><th>Description</th><th class="d">Entrée</th><th class="d">Sortie</th><th class="d">Solde</th></tr>' +
+      (f.depuis ? '<tr><td></td><td><i>Solde avant cette date</i></td><td></td><td></td><td class="d"><b>' + eur(avant) + '</b></td></tr>' : '') +
+      (corps.map(r => '<tr><td>' + esc(dateFr(r.x.date)) + '</td><td>' + esc(r.x.txt) + '</td><td class="d">' + (r.x.plus ? eur(r.x.plus) : '') + '</td><td class="d">' + (r.x.moins ? eur(r.x.moins) : '') + '</td><td class="d"><b>' + eur(r.s) + '</b></td></tr>').join('') || '<tr><td colspan="5">Aucune ligne.</td></tr>') +
+      '</table><p style="margin-top:12px"><b>Solde actuel : ' + eur(a.liquide + a.banque) + '</b> (liquide ' + eur(a.liquide) + ' · banque ' + eur(a.banque) + ')</p>' + (a.inconnu ? '<p>' + eur(a.inconnu) + ' de ventes sans portefeuille ne sont pas comptés dans le solde.</p>' : ''));
+  };
+}
+function recapMarche() {
+  const groupes = {};
+  D.ventes.forEach(v => { const k = v.date + '|' + (v.lieu || 'Sans lieu'); (groupes[k] = groupes[k] || []).push(v); });
+  const cles = Object.keys(groupes).sort().reverse();
+  if (!cles.length) return info('Aucune vente enregistrée pour le moment.', true);
+  const b = ouvrirBoite('<h2 style="margin-top:0">Récap d’un marché</h2><form><label>Quelle journée ?<select name="k">' + cles.map(k => '<option value="' + esc(k) + '">' + esc(dateFr(k.split('|')[0]) + ' · ' + k.split('|')[1]) + '</option>').join('') + '</select></label>' +
+    '<div class="boutons"><button class="vert" type="submit">Imprimer / PDF</button><button type="button" data-fermer>Retour</button></div></form>');
+  b.querySelector('form').onsubmit = e => {
+    e.preventDefault();
+    const k = new FormData(e.target).get('k'), [date, lieu] = k.split('|'), l = groupes[k];
+    const tot = { liquide: 0, banque: 0, offert: 0 }, parCrea = {};
+    l.forEach(v => { const m = v.quantite * v.prix; tot[v.mode || 'offert'] += m; const c = parCrea[v.creation] = parCrea[v.creation] || { q: 0, m: 0, pu: v.prix }; c.q += v.quantite; c.m += m; });
+    const pieces = l.reduce((s, v) => s + v.quantite, 0), total = tot.liquide + tot.banque + tot.offert;
+    const deps = D.depenses.filter(d => d.date === date), reste = aVendre().reduce((s, a) => s + (dispo(a) === null ? 0 : dispo(a)), 0);
+    b.close();
+    imprimerFeuille('<h2 style="margin:0 0 4px">Récap du marché</h2><p style="margin:0 0 8px"><b>' + esc(lieu) + '</b> · ' + esc(dateFr(date)) + '</p>' +
+      '<table><tr><th>Création</th><th class="d">Qté</th><th class="d">Prix</th><th class="d">Total</th></tr>' + Object.keys(parCrea).sort().map(n => '<tr><td>' + esc(n) + '</td><td class="d">' + parCrea[n].q + '</td><td class="d">' + eur(parCrea[n].pu) + '</td><td class="d">' + eur(parCrea[n].m) + '</td></tr>').join('') +
+      '<tr><td><b>Total</b></td><td class="d"><b>' + pieces + '</b></td><td></td><td class="d"><b>' + eur(total) + '</b></td></tr></table>' +
+      '<p style="margin-top:10px">Liquide : <b>' + eur(tot.liquide) + '</b> · Virement : <b>' + eur(tot.banque) + '</b>' + (tot.offert ? ' · Offert : ' + pieces + ' pièce(s) à 0 €' : '') + '</p>' +
+      (deps.length ? '<p>Dépenses du jour : ' + deps.map(d => esc(d.description) + ' ' + eur(d.montant)).join(', ') + '</p>' : '') +
+      '<p>Il reste environ <b>' + reste + '</b> pièce(s) en stock.</p><p>Remarques :</p><div style="border-bottom:1px solid #999;height:26px"></div><div style="border-bottom:1px solid #999;height:26px"></div>');
+  };
+}
+
 /* ---------- Pages ---------- */
 const sur = (texte, action) => { if (confirm(texte)) action(); };
 const PAGES = {
@@ -852,7 +919,7 @@ const PAGES = {
     const bloc = (t, v) => '<div class="carte" style="margin:0"><div class="soft">' + t + '</div><div class="somme">' + eur(v) + '</div></div>';
     p.innerHTML = '<div class="grille">' + bloc('Liquide', a.liquide) + bloc('Banque', a.banque) + bloc('Total (liquide + banque)', a.liquide + a.banque) + '</div>' +
       '<p class="soft">Ventes : ' + eur(a.ventes) + ' · Dépenses : ' + eur(a.depenses) + (a.inconnu ? ' · ' + eur(a.inconnu) + ' de ventes sans portefeuille indiqué' : '') + '</p>' +
-      '<h2>Ajouter de l’argent (hors ventes)</h2><form id="f-en" class="carte grille"><label>C’est quoi ?<select name="genre"><option>Argent de départ</option><option>Don</option><option>Autre</option></select></label><label>Montant (€)<input name="montant" inputmode="decimal" required></label><label>Où ?<select name="paiement"><option value="liquide">Liquide</option><option value="banque">Banque</option></select></label><label>Détail (facultatif)<input name="description"></label><label>Date<input name="date" type="date" value="' + aujourdhui() + '"></label><button class="or" type="submit">Ajouter</button></form>' +
+      '<div class="boutons" style="margin:0 0 6px"><button data-a="journal">🖨 Journal de caisse</button><button data-a="recap">🖨 Récap d’un marché</button></div><h2>Ajouter de l’argent (hors ventes)</h2><form id="f-en" class="carte grille"><label>C’est quoi ?<select name="genre"><option>Argent de départ</option><option>Don</option><option>Autre</option></select></label><label>Montant (€)<input name="montant" inputmode="decimal" required></label><label>Où ?<select name="paiement"><option value="liquide">Liquide</option><option value="banque">Banque</option></select></label><label>Détail (facultatif)<input name="description"></label><label>Date<input name="date" type="date" value="' + aujourdhui() + '"></label><button class="or" type="submit">Ajouter</button></form>' +
       '<h2>Ajouter une dépense</h2><form id="f-dep" class="carte grille"><label>Description<input name="description" required></label><label>Montant (€)<input name="montant" inputmode="decimal" required></label><label>Payé avec<select name="paiement"><option value="liquide">Liquide</option><option value="banque">Banque</option></select></label><label>Date<input name="date" type="date" value="' + aujourdhui() + '"></label><button class="or" type="submit">Ajouter</button></form>' +
       '<h2>Déplacer de l’argent</h2><form id="f-tr" class="carte grille"><label>Sens<select name="de"><option value="liquide">Liquide vers banque</option><option value="banque">Banque vers liquide</option></select></label><label>Montant (€)<input name="montant" inputmode="decimal" required></label><label>Date<input name="date" type="date" value="' + aujourdhui() + '"></label><button class="or" type="submit">Déplacer</button></form>' +
       '<h2>Ventes (' + D.ventes.length + ')</h2><div class="carte defile"><table>' + (D.ventes.map(v => '<tr><td>' + esc(dateFr(v.date)) + '</td><td>' + v.quantite + ' × ' + esc(v.creation) + '<br><span class="soft">' + esc(v.lieu) + '</span></td><td class="d">' + eur(v.quantite * v.prix) + '<br><span class="soft">' + (v.mode ? NOMS_MODE[v.mode] : v.prix ? '?' : 'Offert') + '</span></td><td class="d">' + '<button class="rouge" data-a="' + (v.commande ? 'vcmd" data-r="' + esc(v.commande) : 'vente" data-r="' + esc(v.ref)) + '" aria-label="Supprimer">✕</button>' + (v.commande ? '<br><span class="soft">commande</span>' : '') + '</td></tr>').join('') || '<tr><td>Aucune vente.</td></tr>') + '</table></div>' +
@@ -861,6 +928,7 @@ const PAGES = {
     const form = (id, action) => { $(id).onsubmit = e => { e.preventDefault(); agir(action, Object.fromEntries(new FormData(e.target))); }; };
     form('#f-en', 'entree_ajouter'); form('#f-dep', 'depense_ajouter'); form('#f-tr', 'transfert_ajouter');
     brancher(p, {
+      journal: journalCaisse, recap: recapMarche,
       vente: r => sur('Supprimer cette vente ?', () => agir('vente_supprimer', { ref: r })),
       vcmd: r => { const c = D.commandes.find(x => x.ref === r); sur('Cette vente vient d’une commande' + (c ? ' de ' + c.client : '') + '. Supprimer TOUTE la commande, avec toutes ses créations ? Les pièces retournent en stock.', () => agir('commande_supprimer', { ref: r })); },
       dep: r => sur('Supprimer cette dépense ?', () => agir('depense_supprimer', { ref: r })),
@@ -870,7 +938,7 @@ const PAGES = {
   articles(p) {
     const nouvelles = etiquettes().reduce((s, e) => s + combien(e), 0);
     p.innerHTML = '<div class="boutons outils" style="margin:0 0 12px"><button class="or" data-a="nouveau">+ Nouvelle création</button><button data-a="etiquettes">🏷️ Étiquettes à imprimer' + (nouvelles ? ' (' + nouvelles + ' nouvelle' + (nouvelles > 1 ? 's' : '') + ')' : '') + '</button><button data-a="pancartes">🪧 Pancartes de prix</button><button data-a="photos">📷 Liste avec photos</button></div><input id="cherche" type="search" placeholder="Chercher un nom ou un numéro" aria-label="Chercher" style="margin-bottom:12px"><div id="liste">' +
-      parNumero().map(a => '<div class="carte article" data-t="' + esc((a.id + ' ' + a.nom + ' ' + a.categorie).toLowerCase()) + '">' + vignette(a.photo) + '<div><span class="num">' + esc(a.id) + '</span> <b>' + esc(a.nom) + '</b><br><span class="soft">' + eur(nombre(String(a.prix).replace(/[^\d.,]/g, ''))) + ' · ' + esc(a.disponibilite) + (a.disponibilite === 'en stock' && a.quantite !== '' ? ' : ' + esc(a.quantite) : '') + (lirePieces(a).length ? ' · pièces au choix : ' + (libres(a).map(p => p.l).join(', ') || 'plus aucune') : '') + (a.visible === 'oui' ? '' : ' · masqué') + '</span></div><button data-a="modifier" data-r="' + esc(a.id) + '">Modifier</button></div>').join('') + '</div>';
+      parNumero().map(a => '<div class="carte article" data-t="' + esc((a.id + ' ' + a.nom + ' ' + a.categorie).toLowerCase()) + '">' + vignette(photoArticle(a)) + '<div><span class="num">' + esc(a.id) + '</span> <b>' + esc(a.nom) + '</b><br><span class="soft">' + eur(nombre(String(a.prix).replace(/[^\d.,]/g, ''))) + ' · ' + esc(a.disponibilite) + (a.disponibilite === 'en stock' && a.quantite !== '' ? ' : ' + esc(a.quantite) : '') + (lirePieces(a).length ? ' · pièces au choix : ' + (libres(a).map(p => p.l).join(', ') || 'plus aucune') : '') + (a.visible === 'oui' ? '' : ' · masqué') + '</span></div><button data-a="modifier" data-r="' + esc(a.id) + '">Modifier</button></div>').join('') + '</div>';
     $('#cherche').oninput = e => { const q = e.target.value.toLowerCase().trim(); p.querySelectorAll('[data-t]').forEach(c => { c.hidden = !c.dataset.t.includes(q); }); };
     brancher(p, { nouveau: () => editerArticle(), modifier: editerArticle, etiquettes: () => choisirEtiquettes(), pancartes: choisirPancartes, photos: imprimerListePhotos });
   },

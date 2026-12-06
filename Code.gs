@@ -821,6 +821,13 @@ const ACTIONS = {
     if (d.ref) ecrire_('Fiches', trouver_('Fiches', d.ref).n, v); else { v.ref = ref_(); ajouter_('Fiches', v); }
     return 'Fiche enregistrée.';
   },
+  article_supprimer: d => {
+    const x = lignes_('Catalogue').filter(l => String(l.o.id) === String(d.id))[0];
+    if (!x) throw new Error('Création introuvable : actualise la page.');
+    if (lignes_('Reservations').some(r => bas_(r.o.statut) === 'en attente' && paires_(r.o.ids_qte).some(p => base_(p.id) === String(d.id)))) throw new Error('Cette création est dans une commande en attente : termine ou annule la commande d’abord.');
+    supprimerLigne_('Catalogue', x.n); cacheVider_();
+    return 'Création supprimée.';
+  },
   fiche_supprimer: d => { supprimerLigne_('Fiches', trouver_('Fiches', d.ref).n); return 'Fiche supprimée.'; },
   marche_supprimer: d => { supprimerLigne_('Marches', trouver_('Marches', d.ref).n); return 'Marché supprimé.'; },
   message_supprimer: d => { supprimerLigne_('Messages', trouver_('Messages', d.ref).n); return 'Message supprimé.'; },
