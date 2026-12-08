@@ -20,6 +20,7 @@ main{max-width:1000px;margin:auto;padding:16px 16px 90px}
 h2{margin:18px 0 10px;font-size:22px}h3{margin:0;font-size:18px}
 button,.btn{font:600 15px system-ui,sans-serif;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:11px 15px;cursor:pointer;text-decoration:none;display:inline-block}
 button:disabled{opacity:.5;cursor:wait}
+button.lien{background:none;border:0;padding:2px 0;color:var(--brun);text-decoration:underline;font-weight:500;font-size:14px;text-align:left}
 button.on{background:var(--brun);border-color:var(--brun);color:#fff}
 button.vert{background:var(--ok);border-color:var(--ok);color:#fff}
 button.or{background:var(--oak);border-color:var(--oak);color:#1b1208}
@@ -134,11 +135,17 @@ const dateFr = s => { const m = String(s).match(/^(\d{4})-(\d\d)-(\d\d)(.*)/); r
 const photoArticle = a => /[-\w]{25,}/.test(String(a.photo || '')) ? a.photo : ((() => { try { return (JSON.parse(a.pieces || '[]') || []).filter(p => p.s !== 'retiree').map(p => p.p)[0]; } catch (e) { return ''; } })() || '');
 const vignette = u => { const m = String(u || '').match(/[-\w]{25,}/); return m ? '<img loading="lazy" alt="" src="https://drive.google.com/thumbnail?id=' + m[0] + '&sz=w160">' : '<span class="sans">pas de photo</span>'; };
 const NOMS_MODE = { liquide: 'Liquide', banque: 'Virement', offert: 'Offert', '': 'Offert' };
+const session = {
+  lire: k => { try { return sessionStorage.getItem(k) || ''; } catch (e) { return ''; } },
+  mettre: (k, v) => { try { sessionStorage.setItem(k, v); } catch (e) {} }
+};
 const memoire = {
   lire: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } },
   mettre: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 };
-let jeton = memoire.lire('wb_jeton', ''), D = null, onglet = 'accueil', filtre = 'en attente', occupe = false;
+try { localStorage.removeItem('wb_jeton'); } catch (e) {}   // plus de connexion gardée sur l’appareil
+let sousCrea = 'site';
+let jeton = session.lire('wb_jeton'), D = null, onglet = 'accueil', filtre = 'en attente', occupe = false;
 let panier = memoire.lire('wb_panier', { lot: '', lignes: [], lieu: '', mode: 'liquide' });
 
 /* ---------- Échanges avec Google ---------- */
@@ -175,12 +182,12 @@ async function charger() {
   catch (e) { if (jeton) { montrerAppli(); info(e.message, true); } }
 }
 function montrerAppli() { $('#connexion').hidden = true; $('#appli').hidden = false; afficher(); }
-function deconnecte() { jeton = ''; D = null; memoire.mettre('wb_jeton', ''); $('#boite').close(); $('#appli').hidden = true; $('#connexion').hidden = false; $('#info').hidden = true; }
+function deconnecte() { jeton = ''; D = null; session.mettre('wb_jeton', ''); $('#boite').close(); $('#appli').hidden = true; $('#connexion').hidden = false; $('#info').hidden = true; }
 $('#f-mdp').onsubmit = async e => {
   e.preventDefault();
   const b = e.target.querySelector('button'), m = $('#erreur-mdp');
   b.disabled = true; m.textContent = 'Connexion…';
-  try { const j = await appel({ type: 'admin_connexion', mdp: $('#mdp').value }); jeton = j.jeton; D = j.donnees; memoire.mettre('wb_jeton', jeton); $('#mdp').value = ''; m.textContent = ''; montrerAppli(); }
+  try { const j = await appel({ type: 'admin_connexion', mdp: $('#mdp').value }); jeton = j.jeton; D = j.donnees; session.mettre('wb_jeton', jeton); $('#mdp').value = ''; m.textContent = ''; montrerAppli(); }
   catch (err) { m.textContent = err.message === 'Demande inconnue.' || err.message === 'Adresse e-mail invalide.' ? 'Le script Google n’est pas encore à jour.' : err.message; }
   finally { b.disabled = false; }
 };
@@ -405,7 +412,7 @@ function lireMesures(texte, modele) {
   const valeurs = {};
   let complet = true;
   String(texte || '').split('/').map(x => x.trim()).filter(Boolean).forEach(bout => {
-    const m = bout.match(/^(.+?)\s*:\s*(\d+(?:[.,]\d+)?)\s*(?:cm)?$/i);
+    const m = bout.match(/^(.+?)\s*:\s*(\d+(?:[.,]\d+)?(?:\s*(?:à|-|–|et)\s*\d+(?:[.,]\d+)?)?)\s*(?:cm)?$/i);
     const l0 = bout.match(/^(\d+(?:[.,]\d+)?)\s*cm de longueur$/i);
     if (l0 && !('Longueur totale' in valeurs)) { valeurs['Longueur totale'] = l0[1].replace('.', ','); return; }
     let nom = m ? sansAccent(m[1]).replace(/\s+/g, ' ') : '';
@@ -419,20 +426,23 @@ function casesDimensions(b) {
   const e = b.querySelector('form').elements, texte = e.dimensions, ligne = texte.closest('label'), depart = texte.value;
   const zone = document.createElement('div'); zone.className = 'grille'; zone.id = 'mesures'; zone.style.gridColumn = '1/-1';
   ligne.insertAdjacentElement('afterend', zone);
+  const lien = document.createElement('button'); lien.type = 'button'; lien.className = 'lien'; lien.style.gridColumn = '1/-1'; lien.textContent = '✏️ Écrire les dimensions à ma façon (ex. « hauteur entre 10 et 12 cm »)';
+  zone.insertAdjacentElement('afterend', lien);
+  lien.onclick = () => { zone.hidden = true; zone.style.display = 'none'; lien.hidden = true; ligne.hidden = false; modele = null; derniere = '#libre'; texte.focus(); };
   let modele, saisies = {}, auto = '', derniere = '';
   const dessiner = () => {
     const m = MESURES[e.categorie.value] || null;
     if (m === modele && e.categorie.value === derniere) return;
     modele = m; derniere = e.categorie.value;
-    if (!m) { zone.innerHTML = ''; zone.hidden = true; zone.style.display = 'none'; ligne.hidden = false; return; }
+    if (!m) { zone.innerHTML = ''; zone.hidden = true; zone.style.display = 'none'; ligne.hidden = false; lien.hidden = true; return; }
     if (!depart.trim() && TOUJOURS_PAREIL.includes(e.categorie.value) && (!texte.value.trim() || texte.value === auto)) {   // nouvelle création : on reprend la dernière
       const avant = D.articles.filter(a => a.categorie === e.categorie.value && lireMesures(a.dimensions, m).complet && a.dimensions).sort((x, y) => Number(y.id) - Number(x.id))[0];
       if (avant) texte.value = auto = avant.dimensions.includes('Longueur totale') ? avant.dimensions : 'Longueur totale : ' + (lireMesures(avant.dimensions, m).valeurs['Longueur totale'] || '') + ' cm';
     }
     const lu = lireMesures(texte.value, m);
     Object.assign(saisies, lu.valeurs);
-    ligne.hidden = lu.complet; zone.hidden = false; zone.style.display = '';
-    zone.innerHTML = m.map(x => '<label>' + x[1] + ' (cm)<input data-m="' + esc(x[0]) + '" inputmode="decimal" value="' + esc(saisies[x[0]] || '') + '" placeholder="ex. 8,5"></label>').join('');
+    ligne.hidden = lu.complet; zone.hidden = false; zone.style.display = ''; lien.hidden = false;
+    zone.innerHTML = m.map(x => '<label>' + x[1] + ' (cm)<input data-m="' + esc(x[0]) + '" value="' + esc(saisies[x[0]] || '') + '" placeholder="ex. 8,5 ou 10 à 12"></label>').join('');
     zone.querySelectorAll('input').forEach(i => { i.oninput = () => {
       saisies[i.dataset.m] = i.value.replace(/cm/i, '').trim().replace('.', ',');
       const t = modele.filter(x => saisies[x[0]]).map(x => x[0] + ' : ' + saisies[x[0]] + ' cm').join(' / ');
@@ -512,7 +522,7 @@ function editerArticle(id) {
     champ('nom', 'Nom', v('nom')) + champ('categorie_choix', 'Catégorie', v('categorie'), 'select', [['', '—']].concat(categories().map(c => [c, c]), [['+', '➕ Nouvelle catégorie']])) + champ('categorie', 'Nom de la nouvelle catégorie', v('categorie')) + champ('prix', 'Prix (€)', v('prix').toString().replace(/[^\d.,]/g, '')) + champ('quantite', 'Quantité en stock', v('quantite'), 'number') +
     champ('disponibilite', 'Disponibilité', v('disponibilite'), 'select', [['en stock', 'En stock'], ['sur commande', 'Sur commande'], ['épuisé', 'Épuisé'], ['ancien', 'Ancienne création']]) +
     champ('visible', 'Visible sur le site', v('visible'), 'select', [['oui', 'Oui'], ['non', 'Non']]) +
-    champ('essence_choix', 'Essence', essences().includes(v('essence')) || !v('essence') ? v('essence') : '+', 'select', [['', '—']].concat(essences().map(x => [x, x]), [['+', '➕ Ajouter une essence']])) + champ('essence', 'Nouvelle essence (elle sera dans la liste ensuite)', v('essence')) + champ('dimensions', 'Dimensions', v('dimensions')) + champ('finition', 'Finition', v('finition')) +
+    champ('essence_choix', 'Essence', essences().includes(v('essence')) || !v('essence') ? v('essence') : '+', 'select', [['', '—']].concat(essences().map(x => [x, x]), [['+', '➕ Ajouter une essence']])) + champ('essence', 'Nouvelle essence (elle sera dans la liste ensuite)', v('essence')) + champ('dimensions', 'Dimensions (écris comme tu veux, ex. « hauteur entre 10 et 12 cm »)', v('dimensions')) + champ('finition', 'Finition', v('finition')) +
     champ('ordre', 'Mise en avant (1 = accueil)', v('ordre'), 'select', [['', '—'], ['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['5', '5']]) +
     champ('cout_fabrication', 'Coût de fabrication (€, privé)', v('cout_fabrication')) +     '<label id="l-tube">Tube en verre (profondeur)<select name="tube"><option value="10">10 cm</option><option value="12"' + (/12 ?cm de prof/.test(v('description')) ? ' selected' : '') + '>12 cm</option></select></label>' +
     '<button type="button" id="proposer">✨ Proposer un autre texte</button>' + champ('description', 'Description', v('description'), 'textarea'),
@@ -827,6 +837,7 @@ const PAGES = {
     p.innerHTML = '<div class="carte ' + (n ? 'attente' : 'ok') + '"><div class="tete"><h3>' + (n ? n + ' commande' + (n > 1 ? 's' : '') + ' en attente' : 'Aucune commande en attente') + '</h3><button data-a="commandes">Voir les commandes</button></div></div>' +
       '<div class="carte"><div class="tete"><div><div class="soft">Portefeuille total</div><div class="somme">' + eur(D.argent.liquide + D.argent.banque) + '</div><div class="soft">Liquide ' + eur(D.argent.liquide) + ' · Banque ' + eur(D.argent.banque) + '</div></div><button data-a="argent">Voir l’argent</button></div></div>' +
       '<h2>Mon logo</h2><div class="grille" style="align-items:stretch">' + logos.map(l => '<div class="carte logo"><img src="' + l[0] + '?v=20261204" alt="' + l[1] + '"><b>' + l[1] + '</b><span class="soft">' + l[2] + '</span><div class="boutons"><button class="or" data-a="image" data-r="' + l[0] + '">Copier</button><a class="btn" href="' + l[0] + '" download="' + l[3] + '">Télécharger</a></div></div>').join('') + '</div>' +
+      '<h2>Cartes de visite</h2><div class="carte"><p style="margin:0">Le PDF des cartes de visite, pour l’ouvrir, le télécharger ou l’envoyer à l’imprimeur.</p><div class="boutons"><a class="btn or" target="_blank" rel="noopener" href="https://drive.google.com/file/d/1GPz3Ha387yvmQKlCvdjw7x0BtQHkPvKQ/view">Ouvrir les cartes de visite</a><a class="btn" href="https://drive.google.com/uc?export=download&id=1GPz3Ha387yvmQKlCvdjw7x0BtQHkPvKQ">Télécharger</a></div></div>' +
       '<h2>Affiche pour mon stand</h2><div class="carte"><p style="margin:0">Une feuille A4 avec ton logo et un QR code vers ton site.</p><div class="boutons"><button class="or" data-a="affiche">Imprimer / PDF</button></div></div>' +
       '<h2>Script Google (pour les mises à jour)</h2><div class="carte"><p style="margin:0">Le dernier <b>Code.gs</b>, à coller dans Apps Script quand je te le demande.</p><div class="boutons"><button class="or" data-a="script">Copier le script</button><a class="btn" href="Code.gs" download="Code pour Google.txt">Télécharger</a></div></div>' +
       '<h2>Mes infos</h2><div class="carte">' + infos.map((x, i) => '<div class="info-ligne"><div><span class="soft">' + x[0] + '</span><br><b>' + esc(x[1]) + '</b></div><button data-a="texte" data-r="' + i + '">Copier</button></div>').join('') + '</div>' +
@@ -937,10 +948,13 @@ const PAGES = {
   },
   articles(p) {
     const nouvelles = etiquettes().reduce((s, e) => s + combien(e), 0);
-    p.innerHTML = '<div class="boutons outils" style="margin:0 0 12px"><button class="or" data-a="nouveau">+ Nouvelle création</button><button data-a="etiquettes">🏷️ Étiquettes à imprimer' + (nouvelles ? ' (' + nouvelles + ' nouvelle' + (nouvelles > 1 ? 's' : '') + ')' : '') + '</button><button data-a="pancartes">🪧 Pancartes de prix</button><button data-a="photos">📷 Liste avec photos</button></div><input id="cherche" type="search" placeholder="Chercher un nom ou un numéro" aria-label="Chercher" style="margin-bottom:12px"><div id="liste">' +
-      parNumero().map(a => '<div class="carte article" data-t="' + esc((a.id + ' ' + a.nom + ' ' + a.categorie).toLowerCase()) + '">' + vignette(photoArticle(a)) + '<div><span class="num">' + esc(a.id) + '</span> <b>' + esc(a.nom) + '</b><br><span class="soft">' + eur(nombre(String(a.prix).replace(/[^\d.,]/g, ''))) + ' · ' + esc(a.disponibilite) + (a.disponibilite === 'en stock' && a.quantite !== '' ? ' : ' + esc(a.quantite) : '') + (lirePieces(a).length ? ' · pièces au choix : ' + (libres(a).map(p => p.l).join(', ') || 'plus aucune') : '') + (a.visible === 'oui' ? '' : ' · masqué') + '</span></div><button data-a="modifier" data-r="' + esc(a.id) + '">Modifier</button></div>').join('') + '</div>';
+    const tout = parNumero(), estAncien = a => a.disponibilite === 'ancien';
+    const groupesCrea = { site: tout.filter(a => !estAncien(a) && a.visible === 'oui'), prepare: tout.filter(a => !estAncien(a) && a.visible !== 'oui'), ancien: tout.filter(estAncien) };
+    const liste = groupesCrea[sousCrea];
+    p.innerHTML = '<div class="boutons" style="margin:0 0 12px">' + [['site', '🌐 Sur le site'], ['prepare', '🛠️ En préparation'], ['ancien', '📦 Anciennes']].map(x => '<button class="' + (sousCrea === x[0] ? 'on' : '') + '" data-a="sous" data-r="' + x[0] + '">' + x[1] + ' (' + groupesCrea[x[0]].length + ')</button>').join('') + '</div><div class="boutons outils" style="margin:0 0 12px"><button class="or" data-a="nouveau">+ Nouvelle création</button><button data-a="etiquettes">🏷️ Étiquettes à imprimer' + (nouvelles ? ' (' + nouvelles + ' nouvelle' + (nouvelles > 1 ? 's' : '') + ')' : '') + '</button><button data-a="pancartes">🪧 Pancartes de prix</button><button data-a="photos">📷 Liste avec photos</button></div><input id="cherche" type="search" placeholder="Chercher un nom ou un numéro" aria-label="Chercher" style="margin-bottom:12px"><div id="liste">' +
+      liste.map(a => '<div class="carte article" data-t="' + esc((a.id + ' ' + a.nom + ' ' + a.categorie).toLowerCase()) + '">' + vignette(photoArticle(a)) + '<div><span class="num">' + esc(a.id) + '</span> <b>' + esc(a.nom) + '</b><br><span class="soft">' + eur(nombre(String(a.prix).replace(/[^\d.,]/g, ''))) + ' · ' + esc(a.disponibilite) + (a.disponibilite === 'en stock' && a.quantite !== '' ? ' : ' + esc(a.quantite) : '') + (lirePieces(a).length ? ' · pièces au choix : ' + (libres(a).map(p => p.l).join(', ') || 'plus aucune') : '') + (a.visible === 'oui' ? '' : ' · pas encore sur le site') + '</span></div><div class="boutons" style="margin:0">' + (sousCrea === 'prepare' ? '<button class="vert" data-a="publier" data-r="' + esc(a.id) + '">🌐 Publier</button>' : '') + '<button data-a="modifier" data-r="' + esc(a.id) + '">Modifier</button></div></div>').join('') + (liste.length ? '' : '<p class="soft">' + ({ site: 'Aucune création sur le site pour l’instant.', ancien: 'Aucune ancienne création.', prepare: 'Rien en préparation : toutes tes créations sont publiées.' })[sousCrea] + '</p>') + '</div>';
     $('#cherche').oninput = e => { const q = e.target.value.toLowerCase().trim(); p.querySelectorAll('[data-t]').forEach(c => { c.hidden = !c.dataset.t.includes(q); }); };
-    brancher(p, { nouveau: () => editerArticle(), modifier: editerArticle, etiquettes: () => choisirEtiquettes(), pancartes: choisirPancartes, photos: imprimerListePhotos });
+    brancher(p, { sous: id => { sousCrea = id; afficher(); }, publier: id => { const a = article(id); agir('article_sauver', { id: id, champs: Object.assign({}, a, { visible: 'oui' }), photos: [] }); }, nouveau: () => editerArticle(), modifier: editerArticle, etiquettes: () => choisirEtiquettes(), pancartes: choisirPancartes, photos: imprimerListePhotos });
   },
   marches(p) {
     p.innerHTML = '<div class="boutons" style="margin:0 0 12px"><button class="or" data-a="nouveau">+ Nouveau marché</button></div>' +
