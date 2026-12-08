@@ -247,7 +247,7 @@ function journalMensuel() {
 }
 function testerJournalMensuel() { envoyerJournal_(Utilities.formatDate(new Date(), FUSEAU, 'yyyy-MM')); }   // pour essayer tout de suite
 function envoyerJournal_(mois) {
-  const D = adminDonnees_(), e2 = x => Utilities.formatNumber(x, '#,##0.00').replace(/,/g, ' ') + ' €';
+  const D = adminDonnees_(), e2 = x => Number(x).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, ' ') + ' €';
   const esc = x => String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const fr = d => d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4);
   const l = [];
