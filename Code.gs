@@ -231,9 +231,51 @@ function doGet() {
 function onEdit() { try { cacheVider_(); } catch (e) {} }
 function rechaufferCache() { cacheVider_(); doGet(); }      // lancé toutes les 5 minutes : le serveur reste rapide
 function installerDeclencheur() {
-  ScriptApp.getProjectTriggers().forEach(t => { if (['rechaufferCache', 'nettoyerDonnees'].indexOf(t.getHandlerFunction()) >= 0) ScriptApp.deleteTrigger(t); });
+  ScriptApp.getProjectTriggers().forEach(t => { if (['rechaufferCache', 'nettoyerDonnees', 'journalMensuel'].indexOf(t.getHandlerFunction()) >= 0) ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('rechaufferCache').timeBased().everyMinutes(5).create();
   ScriptApp.newTrigger('nettoyerDonnees').timeBased().everyDays(1).atHour(3).create();
+  ScriptApp.newTrigger('journalMensuel').timeBased().everyDays(1).atHour(20).create();   // n'envoie quelque chose que le dernier jour du mois
+}
+
+/* ================= Journal de caisse envoyé chaque mois, en PDF ================= */
+// Tous les soirs à 20 h : si c'est le dernier jour du mois, le journal du mois part par e-mail.
+// Adresses : celle du propriétaire du script + celles de la propriété de script JOURNAL_EMAILS (séparées par des virgules).
+function journalMensuel() {
+  const demain = new Date(Date.now() + 24 * 3600 * 1000);
+  if (Utilities.formatDate(demain, FUSEAU, 'd') !== '1') return;
+  envoyerJournal_(Utilities.formatDate(new Date(), FUSEAU, 'yyyy-MM'));
+}
+function testerJournalMensuel() { envoyerJournal_(Utilities.formatDate(new Date(), FUSEAU, 'yyyy-MM')); }   // pour essayer tout de suite
+function envoyerJournal_(mois) {
+  const D = adminDonnees_(), e2 = x => Utilities.formatNumber(x, '#,##0.00').replace(/,/g, ' ') + ' €';
+  const esc = x => String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const fr = d => d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4);
+  const l = [];
+  D.entrees.slice().reverse().forEach(v => l.push({ date: v.date, txt: v.note || 'Argent ajouté', plus: v.montant, moins: 0, eff: v.vers ? v.montant : 0 }));
+  D.ventes.slice().reverse().forEach(v => l.push({ date: v.date, txt: 'Vente : ' + v.quantite + ' × ' + v.creation + (v.lieu ? ' (' + v.lieu + ')' : ''), plus: v.quantite * v.prix, moins: 0, eff: v.mode ? v.quantite * v.prix : 0 }));
+  D.depenses.slice().reverse().forEach(v => l.push({ date: v.date, txt: 'Dépense : ' + v.description, plus: 0, moins: v.montant, eff: v.mode ? -v.montant : 0 }));
+  D.transferts.slice().reverse().forEach(v => l.push({ date: v.date, txt: '', plus: 0, moins: 0, eff: 0, neutre: true }));
+  l.forEach((x, i) => { x.i = i; });
+  l.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.i - b.i);
+  let solde = 0, avant = 0, ventes = 0, depenses = 0; const lignes = [];
+  l.forEach(x => {
+    solde += x.eff;
+    if (x.date.slice(0, 7) < mois) { avant = solde; return; }
+    if (x.date.slice(0, 7) > mois || x.neutre) return;
+    ventes += x.txt.indexOf('Vente') === 0 ? x.plus : 0; depenses += x.moins;
+    lignes.push('<tr><td>' + fr(x.date) + '</td><td>' + esc(x.txt) + '</td><td class="d">' + (x.plus ? e2(x.plus) : '') + '</td><td class="d">' + (x.moins ? e2(x.moins) : '') + '</td><td class="d"><b>' + e2(solde) + '</b></td></tr>');
+  });
+  const noms = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+  const titre = noms[Number(mois.slice(5, 7)) - 1] + ' ' + mois.slice(0, 4);
+  const a = D.argent;
+  const html = '<html><head><meta charset="utf-8"><style>body{font-family:Arial,sans-serif;font-size:11pt;color:#222}table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #ccc;padding:4px 6px;text-align:left}.d{text-align:right}</style></head><body>' +
+    '<h2>Journal de caisse – ' + titre + '</h2><p>Ventes du mois : <b>' + e2(ventes) + '</b> · Dépenses du mois : <b>' + e2(depenses) + '</b> · Différence : <b>' + e2(ventes - depenses) + '</b></p>' +
+    '<table><tr><th>Date</th><th>Description</th><th class="d">Entrée</th><th class="d">Sortie</th><th class="d">Solde</th></tr><tr><td></td><td><i>Solde au début du mois</i></td><td></td><td></td><td class="d"><b>' + e2(avant) + '</b></td></tr>' +
+    (lignes.join('') || '<tr><td colspan="5">Aucune ligne ce mois-ci.</td></tr>') + '</table>' +
+    '<p><b>Solde actuel : ' + e2(a.liquide + a.banque) + '</b> (liquide ' + e2(a.liquide) + ' · banque ' + e2(a.banque) + ')</p></body></html>';
+  const pdf = Utilities.newBlob(html, 'text/html', 'journal.html').getAs('application/pdf').setName('Journal de caisse ' + titre + '.pdf');
+  const dest = [Session.getEffectiveUser().getEmail()].concat(String(PropertiesService.getScriptProperties().getProperty('JOURNAL_EMAILS') || '').split(/[,;\s]+/)).filter(x => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x));
+  MailApp.sendEmail({ to: dest.filter((x, i) => dest.indexOf(x) === i).join(','), subject: 'Willbwa – journal de caisse de ' + titre, body: 'Bonjour William,\n\nVoici le journal de caisse de ' + titre + ' en PDF (pièce jointe).\n\nBonne soirée !', attachments: [pdf], name: 'Willbwa' });
 }
 
 /* ================= Réception des envois du site ================= */
