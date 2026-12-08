@@ -679,7 +679,7 @@ function contactFiche_() { const c = config_(); return { telephone: String(c.tel
 /* ---------- Petites fiches à glisser avec les créations ---------- */
 const FICHES_DEPART = [
   ['Sous-verre', 'Merci pour votre achat !', 'Ce sous-verre en bois a été façonné à la main.\nEssuyez-le avec un chiffon sec ou à peine humide : pas de trempage ni de lave-vaisselle.\nLe bois est vivant et reste sensible aux chocs : une chute peut le fendre. Prenez-en soin !\nUne question ? Contactez-moi.', 'oui', 'moyenne'],
-  ['Stylo Bic', 'Merci pour votre achat !', 'Ce stylo en bois a été façonné à la main.\nProtégez-le des chutes et de l’eau : un choc peut abîmer le bois.\nPlus d’encre ? Contactez-moi pour changer la cartouche.', 'oui', 'moyenne'],
+  ['Stylo Bic', 'Merci pour votre achat !', 'Ce stylo en bois a été tourné à la main.\nProtégez-le des chutes et de l’eau : un choc peut abîmer le bois.\nPlus d’encre ? Contactez-moi pour changer la cartouche.', 'oui', 'moyenne'],
   ['Petit merci', 'Merci !', 'Merci de soutenir mon travail artisanal.', 'non', 'petite']
 ];
 // Les trois exemples ne sont créés qu’une fois, quand l’onglet n’existe pas encore
