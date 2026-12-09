@@ -156,3 +156,4 @@ details{border-bottom:1px solid var(--line);padding:10px 0;max-width:46em}summar
   .choix{grid-template-columns:repeat(2,1fr)}
 }
 .encre{display:flex;align-items:center;gap:10px;margin:0 0 10px;font-weight:600}.encre select{flex:1;padding:8px 10px}.note-encre{font-size:.92em;color:#6b5a48}
+select.ink{margin-top:4px;padding:5px 8px;font-size:.9em}

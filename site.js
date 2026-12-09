@@ -215,7 +215,7 @@ function ouvrir(id, anc) {
   };
 }
 function grillePieces(p) {
-  return '<p class="choix-titre"><b>Choisissez la pièce qui vous plaît.</b> Touchez sa photo pour la voir en grand.</p><div class="choix">' + p.pieces.map(x => { const k = p.id + '-' + x.l;
+  return '<p class="choix-titre"><b>Choisissez la pièce qui vous plaît.</b> Touchez sa photo pour la voir en grand.</p>' + (p.categorie === 'Stylo' ? '<label class="encre">Couleur de l’encre <select id="v-encre"><option>Noire</option><option>Bleue</option></select></label>' : '') + '<div class="choix">' + p.pieces.map(x => { const k = p.id + '-' + x.l;
     return '<figure class="piece' + (sel[k] ? ' on' : '') + '"><button type="button" class="p-photo" data-voir="' + esc(x.photo) + '" aria-label="Voir la pièce ' + esc(x.l) + ' en grand"><img loading="lazy" src="' + esc(img(x.photo, 320)) + '" alt="Pièce ' + esc(x.l) + '"><b>' + esc(x.l) + '</b></button>' +
       '<button type="button" class="p-choix" data-k="' + esc(k) + '" aria-pressed="' + !!sel[k] + '">' + (sel[k] ? '✓ Choisie' : 'Je choisis la ' + esc(x.l)) + '</button></figure>'; }).join('') +
     '</div><button class="btn" type="button" id="v-selection">Voir ma sélection</button>';
@@ -225,9 +225,10 @@ function branchePieces(p, urls) {
   pied.querySelectorAll('[data-voir]').forEach(b => { b.onclick = () => { montrer(urls.indexOf(b.dataset.voir)); $('#visu').scrollTo({ top: 0, behavior: 'smooth' }); }; });
   pied.querySelectorAll('[data-k]').forEach(b => { b.onclick = () => {
     const k = b.dataset.k, l = k.split('-')[1];
-    if (sel[k]) { delete sel[k]; } else { sel[k] = 1; suivreStatistique('ajout_selection', p); }
+    if (sel[k]) { delete sel[k]; } else { sel[k] = 1; suivreStatistique('ajout_selection', p); if ($('#v-encre')) com[k] = 'Encre ' + $('#v-encre').value.toLowerCase(); }
     b.textContent = sel[k] ? '✓ Choisie' : 'Je choisis la ' + l; b.setAttribute('aria-pressed', !!sel[k]); b.parentNode.classList.toggle('on', !!sel[k]); maj();
   }; });
+  if ($('#v-encre')) $('#v-encre').onchange = e => { Object.keys(sel).forEach(k => { if (k.split('-')[0] === String(p.id) && k.includes('-')) com[k] = 'Encre ' + e.target.value.toLowerCase(); }); sauve(); maj(); };
   $('#v-selection').onclick = () => { if (!Object.keys(sel).length) { $('#v-selection').textContent = 'Choisissez d’abord une pièce'; return; } $('#visu').close(); $('#dlg').showModal(); };
 }
 function branche(anc) {
@@ -286,9 +287,10 @@ function maj() {
   let t = 0;
   $('#lignes').innerHTML = ids.map(id => {
     const p = article(id); t += p.prix * sel[id];
-    if (id.includes('-')) return '<div class="art"><div class="ligne"><img class="p-mini" src="' + esc(img(p.photo, 120)) + '" alt=""><span>' + esc(p.nom) + '</span><button data-m="' + esc(id) + '" aria-label="Retirer ' + esc(p.nom) + '">✕</button><span>' + eur(p.prix) + '</span></div></div>';
+    if (id.includes('-')) return '<div class="art"><div class="ligne"><img class="p-mini" src="' + esc(img(p.photo, 120)) + '" alt=""><span>' + esc(p.nom) + ' <small>(n° ' + esc(id.replace('-', ' ')) + ')</small>' + (p.categorie === 'Stylo' ? '<br><select class="ink" data-e="' + esc(id) + '" aria-label="Couleur de l’encre"><option value="Encre noire"' + (com[id] === 'Encre bleue' ? '' : ' selected') + '>Encre noire</option><option value="Encre bleue"' + (com[id] === 'Encre bleue' ? ' selected' : '') + '>Encre bleue</option></select>' : '') + '</span><button data-m="' + esc(id) + '" aria-label="Retirer ' + esc(p.nom) + '">✕</button><span>' + eur(p.prix) + '</span></div></div>';
     return '<div class="art"><div class="ligne"><span>' + esc(p.nom) + '</span><button data-m="' + esc(id) + '" aria-label="Retirer un">−</button><span>' + sel[id] + '</span><button data-p="' + esc(id) + '" aria-label="Ajouter un">+</button><span>' + eur(p.prix * sel[id]) + '</span></div><input class="com" data-c="' + esc(id) + '" maxlength="200" placeholder="' + (p.categorie === 'Stylo' ? 'Encre noire ou bleue ?' : 'Précision (facultatif)') + '" aria-label="Précision pour ' + esc(p.nom) + '" value="' + esc(com[id] || '') + '"></div>';
   }).join('');
+  $('#lignes').querySelectorAll('select[data-e]').forEach(i => { if (!com[i.dataset.e]) com[i.dataset.e] = i.value; i.onchange = () => { com[i.dataset.e] = i.value; sauve(); }; });
   $('#lignes').querySelectorAll('.com').forEach(i => { i.oninput = () => { com[i.dataset.c] = i.value; sauve(); }; });
   $('#total').textContent = 'Total des articles : ' + eur(t);
   $('#lignes').querySelectorAll('[data-m]').forEach(b => b.onclick = () => { sel[b.dataset.m]--; maj(); });
