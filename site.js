@@ -201,13 +201,14 @@ function ouvrir(id, anc) {
   const car = [['Essence', p.essence], ['Dimensions', p.dimensions], ['Finition', p.finition]].filter(x => x[1]).map(x => '<li><b>' + x[0] + ' :</b> ' + esc(x[1]) + '</li>').join('');
   const etat = p.etat === 'reserve' ? 'Cette pièce est réservée.' : p.etat === 'vendu' ? 'Cette pièce a été vendue.' : '';
   const info = esc(p.description) + (car ? '<ul class="car">' + car + '</ul>' : '') + (anc ? (etat ? '<br><b>' + etat + '</b>' : '')
-    : '<br><b class="prix">' + eur(p.prix) + '</b>' + (p.reste === 1 ? ' · Pièce unique' : p.reste > 1 ? ' · Il en reste ' + p.reste : '') + (etat ? ' · <b>' + etat + '</b>' : ''));
+    : '<br><b class="prix">' + eur(p.prix) + '</b>' + (p.reste === 1 ? ' · Pièce unique' : p.reste > 1 ? ' · Il en reste ' + p.reste : '') + (etat ? ' · <b>' + etat + '</b>' : '') + (p.categorie === 'Stylo' && p.etat !== 'reserve' ? '<br><span class="note-encre">Encre noire ou bleue, au même prix. Cartouche d’encre supplémentaire : 1 €.</span>' : ''));
+  const encre = !anc && !choix && p.categorie === 'Stylo' && p.etat !== 'reserve' && p.disponibilite !== 'épuisé';
   const pied = choix ? grillePieces(p) : anc ? '<a class="btn" href="projet.html?creation=' + encodeURIComponent(p.nom) + '">Je veux une création personnalisée</a>'
-    : (p.etat === 'reserve' || p.disponibilite === 'épuisé') ? '' : (p.reste === 1 ? '' : '<input class="com" id="v-com" maxlength="200" placeholder="Précision (facultatif)" aria-label="Précision pour ' + esc(p.nom) + '" value="' + esc(com[id] || '') + '">') + '<button class="btn" id="v-ajout" type="button">Ajouter à ma sélection</button>';
+    : (p.etat === 'reserve' || p.disponibilite === 'épuisé') ? '' : (p.reste === 1 ? '' : '<input class="com" id="v-com" maxlength="200" placeholder="Précision (facultatif)" aria-label="Précision pour ' + esc(p.nom) + '" value="' + esc(com[id] || '') + '">') + (encre ? '<label class="encre">Couleur de l’encre <select id="v-encre"><option>Noire</option><option>Bleue</option></select></label>' : '') + '<button class="btn" id="v-ajout" type="button">Ajouter à ma sélection</button>';
   visu(p.nom, f, info, pied, 0);
   if (choix) branchePieces(p, f);
   if ($('#v-ajout')) $('#v-ajout').onclick = () => {
-    const v = $('#v-com') ? $('#v-com').value.trim() : '';
+    const v = [$('#v-encre') ? 'Encre ' + $('#v-encre').value.toLowerCase() : '', $('#v-com') ? $('#v-com').value.trim() : ''].filter(Boolean).join(' – ');
     if (v) com[id] = v;
     sel[id] = Math.min(maxi(id), (sel[id] || 0) + 1); suivreStatistique('ajout_selection', p); maj(); $('#visu').close();
     toast('« ' + p.nom + ' » ajouté à votre sélection.');
@@ -286,7 +287,7 @@ function maj() {
   $('#lignes').innerHTML = ids.map(id => {
     const p = article(id); t += p.prix * sel[id];
     if (id.includes('-')) return '<div class="art"><div class="ligne"><img class="p-mini" src="' + esc(img(p.photo, 120)) + '" alt=""><span>' + esc(p.nom) + '</span><button data-m="' + esc(id) + '" aria-label="Retirer ' + esc(p.nom) + '">✕</button><span>' + eur(p.prix) + '</span></div></div>';
-    return '<div class="art"><div class="ligne"><span>' + esc(p.nom) + '</span><button data-m="' + esc(id) + '" aria-label="Retirer un">−</button><span>' + sel[id] + '</span><button data-p="' + esc(id) + '" aria-label="Ajouter un">+</button><span>' + eur(p.prix * sel[id]) + '</span></div><input class="com" data-c="' + esc(id) + '" maxlength="200" placeholder="Précision (facultatif)" aria-label="Précision pour ' + esc(p.nom) + '" value="' + esc(com[id] || '') + '"></div>';
+    return '<div class="art"><div class="ligne"><span>' + esc(p.nom) + '</span><button data-m="' + esc(id) + '" aria-label="Retirer un">−</button><span>' + sel[id] + '</span><button data-p="' + esc(id) + '" aria-label="Ajouter un">+</button><span>' + eur(p.prix * sel[id]) + '</span></div><input class="com" data-c="' + esc(id) + '" maxlength="200" placeholder="' + (p.categorie === 'Stylo' ? 'Encre noire ou bleue ?' : 'Précision (facultatif)') + '" aria-label="Précision pour ' + esc(p.nom) + '" value="' + esc(com[id] || '') + '"></div>';
   }).join('');
   $('#lignes').querySelectorAll('.com').forEach(i => { i.oninput = () => { com[i.dataset.c] = i.value; sauve(); }; });
   $('#total').textContent = 'Total des articles : ' + eur(t);

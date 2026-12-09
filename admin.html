@@ -20,6 +20,12 @@ main{max-width:1000px;margin:auto;padding:16px 16px 90px}
 h2{margin:18px 0 10px;font-size:22px}h3{margin:0;font-size:18px}
 button,.btn{font:600 15px system-ui,sans-serif;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:11px 15px;cursor:pointer;text-decoration:none;display:inline-block}
 button:disabled{opacity:.5;cursor:wait}
+.vgrille{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:12px}@media(min-width:700px){.vgrille{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}}
+.cv{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}.cv.pris{border-color:var(--ok);box-shadow:0 0 0 2px var(--ok)}
+.cv .ph{position:relative;display:block;width:100%;padding:0;border:0;border-radius:0;background:#efe6da;aspect-ratio:3/4}.cv .ph img{width:100%;height:100%;object-fit:cover;display:block}.cv .ph .sans{width:100%;display:flex;height:100%;align-items:center;justify-content:center}
+.cv .pastille-v{position:absolute;top:6px;right:6px;background:var(--ok);color:#fff;border-radius:999px;padding:3px 9px;font-size:14px;font-weight:700}
+.cv .txt{padding:6px 8px 2px;font-size:14px;line-height:1.25}.cv .bas{display:flex;gap:6px;padding:4px 8px 8px}.cv .bas button{flex:1;padding:9px 4px;font-size:14px}
+.barre-vente{position:sticky;bottom:0;background:var(--card);border-top:2px solid var(--ok);padding:10px 12px;margin:0 -12px;display:flex;gap:10px;align-items:center;justify-content:space-between;z-index:5}
 button.lien{background:none;border:0;padding:2px 0;color:var(--brun);text-decoration:underline;font-weight:500;font-size:14px;text-align:left}
 button.on{background:var(--brun);border-color:var(--brun);color:#fff}
 button.vert{background:var(--ok);border-color:var(--ok);color:#fff}
@@ -144,7 +150,7 @@ const memoire = {
   mettre: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 };
 try { localStorage.removeItem('wb_jeton'); } catch (e) {}   // plus de connexion gardée sur l’appareil
-let sousCrea = 'site';
+let sousCrea = 'site', chercheVente = '';
 let jeton = session.lire('wb_jeton'), D = null, onglet = 'accueil', filtre = 'en attente', occupe = false;
 let panier = memoire.lire('wb_panier', { lot: '', lignes: [], lieu: '', mode: 'liquide' });
 
@@ -899,12 +905,23 @@ const PAGES = {
       '<div class="carte"><div class="grille"><label>Date<input id="v-date" type="date" value="' + esc(panier.date || aujourdhui()) + '"></label><label>Lieu<input id="v-lieu" list="lieux" value="' + esc(panier.lieu) + '" placeholder="Choisis ou écris"><datalist id="lieux">' + lieux.map(x => '<option value="' + esc(x) + '">').join('') + '</datalist></label></div>' +
       '<div class="boutons">' + ['liquide', 'banque', 'offert'].map(m => '<button data-a="mode" data-r="' + m + '" class="' + (panier.mode === m ? 'on' : '') + '">' + NOMS_MODE[m] + '</button>').join('') + '</div>' +
       '<form id="f-num" style="display:flex;gap:8px;margin-top:12px"><input id="numero" autocapitalize="characters" placeholder="N° (ex. 7 ou 18-B)" aria-label="Numéro de la création" autocomplete="off"><button class="or" type="submit">Ajouter</button></form><div id="apercu" class="soft"></div></div>' +
+      '<input id="cherche-v" type="search" placeholder="Chercher un nom ou un numéro" aria-label="Chercher" value="' + esc(chercheVente) + '" style="margin-bottom:10px"><div class="vgrille" id="vgrille">' +
+        aVendreDetail().map(a => {
+          const n = dansPanier(a.id), max = dispo(a), photo = photoArticle(a), m = String(photo || '').match(/[-\w]{25,}/);
+          return '<div class="cv' + (n ? ' pris' : '') + '" data-t="' + esc((a.id + ' ' + a.nom + ' ' + a.categorie + ' ' + (a.essence || '')).toLowerCase()) + '"><button class="ph" data-a="vite" data-r="' + esc(a.id) + '" aria-label="Vendu : ' + esc(a.nom) + '">' +
+            (m ? '<img loading="lazy" alt="" src="https://drive.google.com/thumbnail?id=' + m[0] + '&sz=w400">' : '<span class="sans">pas de photo</span>') + (n ? '<span class="pastille-v">✓ ' + n + '</span>' : '') + '</button>' +
+            '<div class="txt"><b>N° ' + esc(String(a.id).replace('-', ' ')) + '</b> · ' + eur(nombre(a.prix)) + '<br><span class="soft">' + esc(a.nom) + '</span></div>' +
+            '<div class="bas"><button class="vert" data-a="vite" data-r="' + esc(a.id) + '">Vendu</button><button data-a="autre" data-r="' + esc(a.id) + '">Autre prix</button>' + (n ? '<button class="rouge" data-a="moins" data-r="' + esc(a.id) + '" aria-label="Annuler une vente">−</button>' : '') + '</div></div>';
+        }).join('') + '</div>' +
       '<div class="boutons" style="margin:0 0 12px"><button data-a="report">Reporter ma feuille</button><button data-a="imprimer">Imprimer la feuille vierge</button></div>' +
       (panier.lignes.length ? '<div class="carte defile"><table><tr><th>Création</th><th>Qté</th><th>Prix pièce</th><th>Payé</th><th></th></tr>' + panier.lignes.map((l, i) => {
         const a = article(l.id);
         return '<tr data-i="' + i + '"><td><span class="num">' + esc(l.id) + '</span> ' + esc(a ? a.nom : '?') + '</td><td><input class="court" data-c="quantite" type="number" min="1" value="' + l.quantite + '"></td><td><input class="court" data-c="prix" inputmode="decimal" value="' + esc(l.prix) + '"></td><td><select data-c="paiement" style="width:auto">' +
           ['liquide', 'banque', 'offert'].map(m => '<option value="' + m + '"' + (l.paiement === m ? ' selected' : '') + '>' + NOMS_MODE[m] + '</option>').join('') + '</select></td><td><button class="rouge" data-a="oter" data-r="' + i + '" aria-label="Retirer">✕</button></td></tr>';
-      }).join('') + '</table><p class="somme">Total ' + eur(total) + '</p><div class="boutons"><button class="vert" data-a="valider">Enregistrer ces ventes</button><button data-a="vider">Vider la liste</button></div></div>' : '<p class="soft">La liste est vide.</p>');
+      }).join('') + '</table><p class="somme">Total ' + eur(total) + '</p><div class="boutons"><button class="vert" data-a="valider">Enregistrer ces ventes</button><button data-a="vider">Vider la liste</button></div></div>' : '<p class="soft">La liste est vide.</p>') +
+      (panier.lignes.length ? '<div class="barre-vente"><b>' + panier.lignes.reduce((x, l) => x + l.quantite, 0) + ' vendu(s) · ' + eur(total) + '</b><button class="vert" data-a="valider">Enregistrer</button></div>' : '');
+    $('#cherche-v').oninput = e => { chercheVente = e.target.value; const q = chercheVente.toLowerCase().trim(); p.querySelectorAll('#vgrille [data-t]').forEach(c => { c.hidden = !c.dataset.t.includes(q); }); };
+    $('#cherche-v').oninput({ target: $('#cherche-v') });
     $('#v-date').onchange = e => { panier.date = e.target.value; sauvePanier(true); };
     $('#v-lieu').onchange = e => { panier.lieu = e.target.value; sauvePanier(true); };
     $('#numero').oninput = e => { const a = article(e.target.value); $('#apercu').textContent = a ? a.nom + ' · ' + eur(nombre(a.prix)) + (lirePieces(a).length ? ' · ajoute la lettre : ' + libres(a).map(p => p.l).join(', ') : '') : ''; };
@@ -917,6 +934,12 @@ const PAGES = {
       sauvePanier(true); afficher();
     }; });
     brancher(p, {
+      vite: id => { const y = scrollY; if (ajouterPanier(id, 1, panier.mode)) { afficher(); scrollTo(0, y); info('Vendu : ' + article(id).nom); } },
+      moins: id => { const y = scrollY, i = panier.lignes.findIndex(l => l.id === id); if (i >= 0) { if (panier.lignes[i].quantite > 1) panier.lignes[i].quantite--; else panier.lignes.splice(i, 1); sauvePanier(true); afficher(); scrollTo(0, y); } },
+      autre: id => { const a = article(id), b = ouvrirBoite('<h2 style="margin-top:0">' + esc(a.nom) + '</h2><form><label>Prix (€)<input name="prix" inputmode="decimal" value="' + esc(nombre(a.prix) || 0) + '"></label><label>Payé en<select name="paiement">' + ['liquide', 'banque', 'offert'].map(m => '<option value="' + m + '"' + (panier.mode === m ? ' selected' : '') + '>' + NOMS_MODE[m] + '</option>').join('') + '</select></label><div class="boutons"><button class="vert" type="submit">Vendu</button><button type="button" data-fermer>Retour</button></div></form>');
+        b.querySelector('form').onsubmit = e => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)), max = dispo(a);
+          if (max !== null && dansPanier(a.id) + 1 > max) return info('Plus de stock pour ' + a.nom + '.', true);
+          panier.lignes.unshift({ id: a.id, quantite: 1, prix: f.paiement === 'offert' ? 0 : (nombre(f.prix) || 0), paiement: f.paiement }); sauvePanier(true); b.close(); const y = scrollY; afficher(); scrollTo(0, y); info('Vendu : ' + a.nom); }; },
       mode: r => { panier.mode = r; sauvePanier(); afficher(); }, report: reporterFeuille, imprimer: feuillePapier,
       oter: r => { panier.lignes.splice(Number(r), 1); sauvePanier(true); afficher(); },
       vider: () => sur('Vider la liste ?', () => { panier.lignes = []; sauvePanier(true); afficher(); }),
