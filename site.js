@@ -77,7 +77,7 @@ document.body.insertAdjacentHTML('beforeend', `<footer><p>Par catégorie : <a hr
 /* ---------- Affichage ---------- */
 // Les cadres sont en portrait : une photo en largeur ou carrée n'est pas rognée
 document.addEventListener('load', e => { const i = e.target; if (i.tagName === 'IMG' && i.closest('.vignette,.vig,.p-photo')) i.classList.toggle('entiere', i.naturalWidth > i.naturalHeight * .9); }, true);
-const etiquette = p => p.etat === 'reserve' ? '<span class="badge res">Réservé</span>' : p.etat === 'vendu' ? '<span class="badge ven">Vendu</span>' : '';
+const etiquette = p => p.etat === 'reserve' ? '<span class="badge res">Réservé</span>' : (p.etat === 'vendu' || p.etat === 'ancien') ? '<span class="badge ven">Vendu</span>' : '';
 const toutesFotos = p => [...new Set(fotos(p).concat((p.pieces || []).map(x => x.photo)))];
 const vignette = (p, eager) => { const f = toutesFotos(p); return '<button class="vignette" type="button" aria-label="Voir les photos de ' + esc(p.nom) + '">' +
   (f.length ? '<img ' + (eager ? 'fetchpriority="high"' : 'loading="lazy"') + ' decoding="async" src="' + esc(img(f[0])) + '" alt="' + esc(p.nom) + '">' : '<span class="sansphoto">Photo à venir</span>') +
@@ -133,7 +133,7 @@ const pages = {
   creations() { $('#q').oninput = () => liste(false); liste(false); },
   categorie() { $('#q').oninput = () => liste(false); liste(false); },
   anciennes() {
-    if (!$('#encart')) document.querySelector('.tools').insertAdjacentHTML('beforebegin', '<div id="encart" class="encart"><p><b>Chaque morceau de bois est unique.</b> Je peux parfois réaliser des créations dans le même esprit, adaptées à vos envies.</p><a class="btn" href="projet.html">Je veux une création personnalisée</a></div>');
+    if (!$('#encart')) document.querySelector('.tools').insertAdjacentHTML('beforebegin', '<div id="encart" class="encart"><p><b>Chaque morceau de bois est unique.</b> Je peux parfois réaliser des créations dans le même esprit, adaptées à vos envies. <b>Un stylo sur mesure ?</b> Vous composez le vôtre : l’essence du bois (une pour le haut, une autre pour le bas si vous voulez), la partie métallique (dorée, argentée ou vieux bronze) et la couleur de l’encre.</p><a class="btn" href="projet.html">Je veux une création personnalisée</a></div>');
     $('#q').oninput = () => liste(true); liste(true);
   },
   projet() {
@@ -141,7 +141,7 @@ const pages = {
     document.querySelectorAll('[data-for]').forEach(e => { const on = e.dataset.for === mode; e.hidden = !on; e.querySelectorAll('input,textarea').forEach(i => { i.disabled = !on; }); });
     document.querySelectorAll('[data-reqmode]').forEach(i => { i.required = i.dataset.reqmode === mode; });
     $('#p-titre').textContent = cr ? 'Création personnalisée : à partir d’une pièce' : 'Imaginons un projet ensemble';
-    $('#p-intro').textContent = cr ? 'Cette création vous plaît, mais vous la voudriez un peu différente ? Dites-moi ce que vous aimeriez changer.' : 'Vous avez une idée d’objet en bois ? Ce n’est pas forcément quelque chose que j’ai déjà fait : racontez-la-moi, et voyons ensemble ce qui est possible.';
+    $('#p-intro').textContent = cr ? 'Cette création vous plaît, mais vous la voudriez un peu différente ? Dites-moi ce que vous aimeriez changer.' : 'Vous avez une idée d’objet en bois ? Ce n’est pas forcément quelque chose que j’ai déjà fait : racontez-la-moi, et voyons ensemble ce qui est possible. Pour un stylo, vous pouvez le composer à votre goût : l’essence du bois (une pour le haut, une autre pour le bas), la partie métallique en doré, argenté ou vieux bronze, et l’encre bleue ou noire.';
     const c = cr ? data.catalogue.find(x => x.nom === cr) : null, f = c ? fotos(c) : [];
     $('#insp').innerHTML = cr ? '<div class="insp">' + (f.length ? '<img src="' + esc(img(f[0])) + '" alt="' + esc(cr) + '">' : '') + '<div><small>Création qui vous inspire</small><br><b>' + esc(cr) + '</b></div></div>' : '';
     const h = document.querySelector('#f-projet [name=creation]'); if (h) h.value = cr || '';
