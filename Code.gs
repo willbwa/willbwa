@@ -63,6 +63,7 @@ function corrigerVente2Decembre_() {
 function feuille_(nom) { return SpreadsheetApp.getActiveSpreadsheet().getSheetByName(nom); }
 function entetes_(f) { return f.getRange(1, 1, 1, Math.max(1, f.getLastColumn())).getValues()[0].map(String); }
 function assurerOnglet_(nom) {
+  MEMO_ = MEMO_ && {};
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const f = ss.getSheetByName(nom) || ss.insertSheet(nom);
   if (f.getLastRow() === 0) { f.getRange(1, 1, 1, ONGLETS[nom].length).setValues([ONGLETS[nom]]).setFontWeight('bold'); f.setFrozenRows(1); return f; }
@@ -75,20 +76,26 @@ function assurerOnglet_(nom) {
   return f;
 }
 // Lignes non vides, avec leur numéro dans la feuille
+let MEMO_ = null;   // pendant la préparation de l'espace privé, chaque onglet n'est lu qu'une fois ; toute écriture vide cette mémoire
 function lignes_(nom) {
+  if (MEMO_ && MEMO_[nom]) return MEMO_[nom].slice();
   const f = feuille_(nom);
   if (!f || f.getLastRow() < 2) return [];
   const v = f.getDataRange().getValues(), h = v.shift();
-  return v.map((r, i) => ({ n: i + 2, r: r })).filter(x => x.r.some(c => c !== '')).map(x => {
+  const res = v.map((r, i) => ({ n: i + 2, r: r })).filter(x => x.r.some(c => c !== '')).map(x => {
     const o = {}; h.forEach((k, j) => { o[k] = x.r[j]; }); return { n: x.n, o: o };
   });
+  if (MEMO_) MEMO_[nom] = res;
+  return res.slice();
 }
 function lire_(nom) { return lignes_(nom).map(x => x.o); }
 function ajouter_(nom, obj) {
+  MEMO_ = MEMO_ && {};
   const f = feuille_(nom) && entetes_(feuille_(nom)).some(Boolean) ? feuille_(nom) : assurerOnglet_(nom);
   f.appendRow(entetes_(f).map(k => obj[k] === undefined ? '' : obj[k]));
 }
 function ecrire_(nom, ligne, champs) {
+  MEMO_ = MEMO_ && {};
   const f = feuille_(nom), h = entetes_(f);
   Object.keys(champs).forEach(k => {
     const i = h.indexOf(k);
@@ -96,7 +103,7 @@ function ecrire_(nom, ligne, champs) {
     f.getRange(ligne, i + 1).setValue(champs[k]);
   });
 }
-function supprimerLigne_(nom, ligne) { feuille_(nom).deleteRow(ligne); }
+function supprimerLigne_(nom, ligne) { MEMO_ = MEMO_ && {}; feuille_(nom).deleteRow(ligne); }
 function ref_() { return 'r' + Utilities.getUuid().replace(/-/g, '').slice(0, 12); }
 function assurerRefs_(nom) { lignes_(nom).forEach(x => { if (!x.o.ref) ecrire_(nom, x.n, { ref: ref_() }); }); }
 function trouver_(nom, ref) {
@@ -637,6 +644,10 @@ function libRemise_(t) { return String(t).indexOf('chez') >= 0 ? LIB.domicile : 
 
 /* ---------- Tout ce que l'espace privé affiche, en une seule lecture ---------- */
 function adminDonnees_() {
+  MEMO_ = {};
+  try { return adminDonnees2_(); } finally { MEMO_ = null; }
+}
+function adminDonnees2_() {
   assurerNumeros_();
   assurerFiches_();
   ['Reservations', 'Ventes', 'Depenses', 'Mouvements', 'Marches', 'Messages', 'Projets'].forEach(assurerRefs_);
