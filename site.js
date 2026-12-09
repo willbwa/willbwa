@@ -77,7 +77,7 @@ document.body.insertAdjacentHTML('beforeend', `<footer><p>Par catégorie : <a hr
 /* ---------- Affichage ---------- */
 // Les cadres sont en portrait : une photo en largeur ou carrée n'est pas rognée
 document.addEventListener('load', e => { const i = e.target; if (i.tagName === 'IMG' && i.closest('.vignette,.vig,.p-photo')) i.classList.toggle('entiere', i.naturalWidth > i.naturalHeight * .9); }, true);
-const etiquette = p => p.etat === 'reserve' ? '<span class="badge res">Réservé</span>' : p.etat === 'vendu' ? '<span class="badge ven">Vendu</span>' : p.reste === 1 ? '<span class="badge uni">Pièce unique</span>' : '';
+const etiquette = p => p.etat === 'reserve' ? '<span class="badge res">Réservé</span>' : p.etat === 'vendu' ? '<span class="badge ven">Vendu</span>' : '';
 const toutesFotos = p => [...new Set(fotos(p).concat((p.pieces || []).map(x => x.photo)))];
 const vignette = (p, eager) => { const f = toutesFotos(p); return '<button class="vignette" type="button" aria-label="Voir les photos de ' + esc(p.nom) + '">' +
   (f.length ? '<img ' + (eager ? 'fetchpriority="high"' : 'loading="lazy"') + ' decoding="async" src="' + esc(img(f[0])) + '" alt="' + esc(p.nom) + '">' : '<span class="sansphoto">Photo à venir</span>') +
@@ -88,7 +88,7 @@ const carte = (p, anc, i) => '<article class="card' + (p.etat === 'reserve' ? ' 
   (anc ? '<a class="btn" href="projet.html?creation=' + encodeURIComponent(p.nom) + '">Je veux une création personnalisée</a></div></article>'
     : '<span class="prix">' + eur(p.prix) + '</span>' + (p.disponibilite === 'sur commande' ? '<small>Sur commande</small>' : p.reste > 1 ? '<small>Il en reste ' + p.reste + '</small>' : '') +
       ((p.choix && p.pieces.length) || (p.categorie === 'Stylo' && p.etat !== 'reserve' && p.disponibilite !== 'épuisé') ? '<div class="actions-carte"><button class="btn" type="button" data-open="' + esc(p.id) + '">' + (p.choix && p.pieces.length ? 'Choisir ma pièce' : 'Choisir l’encre et ajouter') + '</button></div></div></article>' :
-      '<div class="actions-carte"><button class="btn" data-id="' + esc(p.id) + '"' + (p.etat === 'reserve' ? ' disabled>Déjà réservé' : p.disponibilite === 'épuisé' ? ' disabled>Épuisé' : '>Ajouter à ma sélection') + '</button><button class="btn alt" type="button" data-open="' + esc(p.id) + '">Voir la création</button></div></div></article>'));
+      '<div class="actions-carte"><button class="btn" data-id="' + esc(p.id) + '"' + (p.etat === 'reserve' ? ' disabled>Déjà réservé' : p.disponibilite === 'épuisé' ? ' disabled>Épuisé' : '>Ajouter à ma sélection') + '</button></div></div></article>'));
 
 function liste(anc) {
   const motif = document.body.dataset.cat ? new RegExp(document.body.dataset.cat) : null;   // page d'une catégorie
@@ -201,7 +201,7 @@ function ouvrir(id, anc) {
   const car = [['Essence', p.essence], ['Dimensions', p.dimensions], ['Finition', p.finition]].filter(x => x[1]).map(x => '<li><b>' + x[0] + ' :</b> ' + esc(x[1]) + '</li>').join('');
   const etat = p.etat === 'reserve' ? 'Cette pièce est réservée.' : p.etat === 'vendu' ? 'Cette pièce a été vendue.' : '';
   const info = esc(p.description) + (car ? '<ul class="car">' + car + '</ul>' : '') + (anc ? (etat ? '<br><b>' + etat + '</b>' : '')
-    : '<br><b class="prix">' + eur(p.prix) + '</b>' + (p.reste === 1 ? ' · Pièce unique' : p.reste > 1 ? ' · Il en reste ' + p.reste : '') + (etat ? ' · <b>' + etat + '</b>' : '') + (p.categorie === 'Stylo' && p.etat !== 'reserve' ? '<br><span class="note-encre">Encre noire ou bleue, au même prix. Cartouche d’encre supplémentaire : 1 €.</span>' : ''));
+    : '<br><b class="prix">' + eur(p.prix) + '</b>' + (p.reste > 1 ? ' · Il en reste ' + p.reste : '') + (etat ? ' · <b>' + etat + '</b>' : '') + (p.categorie === 'Stylo' && p.etat !== 'reserve' ? '<br><span class="note-encre">Encre noire ou bleue, au même prix. Cartouche d’encre supplémentaire : 1 €.</span>' : ''));
   const encre = !anc && !choix && p.categorie === 'Stylo' && p.etat !== 'reserve' && p.disponibilite !== 'épuisé';
   const pied = choix ? grillePieces(p) : anc ? '<a class="btn" href="projet.html?creation=' + encodeURIComponent(p.nom) + '">Je veux une création personnalisée</a>'
     : (p.etat === 'reserve' || p.disponibilite === 'épuisé') ? '' : (p.reste === 1 ? '' : '<input class="com" id="v-com" maxlength="200" placeholder="Précision (facultatif)" aria-label="Précision pour ' + esc(p.nom) + '" value="' + esc(com[id] || '') + '">') + (encre ? '<label class="encre">Couleur de l’encre <select id="v-encre"><option>Noire</option><option>Bleue</option></select></label>' : '') + '<button class="btn" id="v-ajout" type="button">Ajouter à ma sélection</button>';
