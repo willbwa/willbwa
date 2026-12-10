@@ -904,7 +904,7 @@ const PAGES = {
     p.innerHTML = '<p class="soft">Pour les ventes qui ne passent pas par le site : marché, à la maison, cadeau.</p>' +
       '<div class="carte"><div class="grille"><label>Date<input id="v-date" type="date" value="' + esc(panier.date || aujourdhui()) + '"></label><label>Lieu<input id="v-lieu" list="lieux" value="' + esc(panier.lieu) + '" placeholder="Choisis ou écris"><datalist id="lieux">' + lieux.map(x => '<option value="' + esc(x) + '">').join('') + '</datalist></label></div>' +
       '<div class="boutons">' + ['liquide', 'banque', 'offert'].map(m => '<button data-a="mode" data-r="' + m + '" class="' + (panier.mode === m ? 'on' : '') + '">' + NOMS_MODE[m] + '</button>').join('') + '</div>' +
-      '<form id="f-num" style="display:flex;gap:8px;margin-top:12px"><input id="numero" autocapitalize="characters" placeholder="N° (ex. 7 ou 18-B)" aria-label="Numéro de la création" autocomplete="off"><button class="or" type="submit">Ajouter</button></form><div id="apercu" class="soft"></div></div>' +
+      '<h2 style="margin:14px 0 6px">Touche la photo de ce que tu as vendu</h2><div class="boutons" style="margin:0 0 8px">' + ['Tout'].concat([...new Set(aVendreDetail().map(a => a.categorie))].sort()).map(c => '<button data-a="cat" data-r="' + esc(c) + '" class="' + ((c === 'Tout' ? '' : c).toLowerCase() === chercheVente.toLowerCase() ? 'on' : '') + '">' + esc(c) + '</button>').join('') + '</div>' +
       '<input id="cherche-v" type="search" placeholder="Chercher un nom ou un numéro" aria-label="Chercher" value="' + esc(chercheVente) + '" style="margin-bottom:10px"><div class="vgrille" id="vgrille">' +
         aVendreDetail().map(a => {
           const n = dansPanier(a.id), max = dispo(a), photo = photoArticle(a), m = String(photo || '').match(/[-\w]{25,}/);
@@ -913,6 +913,7 @@ const PAGES = {
             '<div class="txt"><b>N° ' + esc(String(a.id).replace('-', ' ')) + '</b> · ' + eur(nombre(a.prix)) + '<br><span class="soft">' + esc(a.nom) + '</span></div>' +
             '<div class="bas"><button class="vert" data-a="vite" data-r="' + esc(a.id) + '">Vendu</button><button data-a="autre" data-r="' + esc(a.id) + '">Autre prix</button>' + (n ? '<button class="rouge" data-a="moins" data-r="' + esc(a.id) + '" aria-label="Annuler une vente">−</button>' : '') + '</div></div>';
         }).join('') + '</div>' +
+      '<p class="soft" style="margin:0 0 4px">Tu connais le numéro ? Tape-le ici.</p><form id="f-num" style="display:flex;gap:8px;margin:0 0 12px"><input id="numero" autocapitalize="characters" placeholder="N° (ex. 7 ou 18-B)" aria-label="Numéro de la création" autocomplete="off"><button class="or" type="submit">Ajouter</button></form><div id="apercu" class="soft"></div></div>' +
       '<div class="boutons" style="margin:0 0 12px"><button data-a="report">Reporter ma feuille</button><button data-a="imprimer">Imprimer la feuille vierge</button></div>' +
       (panier.lignes.length ? '<div class="carte defile"><table><tr><th>Création</th><th>Qté</th><th>Prix pièce</th><th>Payé</th><th></th></tr>' + panier.lignes.map((l, i) => {
         const a = article(l.id);
@@ -936,6 +937,7 @@ const PAGES = {
     }; });
     brancher(p, {
       vente: r => sur('Annuler cette vente ? La pièce revient en stock.', () => agir('vente_supprimer', { ref: r })),
+      cat: c => { chercheVente = c === 'Tout' ? '' : c; const y = scrollY; afficher(); scrollTo(0, y); },
       vite: id => { const y = scrollY; if (ajouterPanier(id, 1, panier.mode)) { afficher(); scrollTo(0, y); info('Vendu : ' + article(id).nom); } },
       moins: id => { const y = scrollY, i = panier.lignes.findIndex(l => l.id === id); if (i >= 0) { if (panier.lignes[i].quantite > 1) panier.lignes[i].quantite--; else panier.lignes.splice(i, 1); sauvePanier(true); afficher(); scrollTo(0, y); } },
       autre: id => { const a = article(id), b = ouvrirBoite('<h2 style="margin-top:0">' + esc(a.nom) + '</h2><form><label>Prix (€)<input name="prix" inputmode="decimal" value="' + esc(nombre(a.prix) || 0) + '"></label><label>Payé en<select name="paiement">' + ['liquide', 'banque', 'offert'].map(m => '<option value="' + m + '"' + (panier.mode === m ? ' selected' : '') + '>' + NOMS_MODE[m] + '</option>').join('') + '</select></label><div class="boutons"><button class="vert" type="submit">Vendu</button><button type="button" data-fermer>Retour</button></div></form>');
