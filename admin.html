@@ -901,9 +901,14 @@ const PAGES = {
   vendre(p) {
     const total = panier.lignes.reduce((s, l) => s + l.quantite * (nombre(l.prix) || 0), 0);
     const lieux = [...new Set(D.marches.map(m => m.lieu).concat(['Maison']))];
+    const lendemain = iso => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + 1); return d.toISOString().slice(0, 10); };
+    const marchesVente = D.marches.filter(m => m.date && lendemain(m.date_fin || m.date) >= aujourdhui()).sort((a, b) => a.date < b.date ? -1 : 1).slice(0, 4);   // à venir, du jour, ou d'hier (24 h de marge)
+    const enCours = marchesVente.find(m => m.date <= aujourdhui() && lendemain(m.date_fin || m.date) >= aujourdhui());
+    if (enCours && !panier.lignes.length && panier.auto !== aujourdhui()) { panier.lieu = enCours.lieu; panier.date = aujourdhui(); panier.auto = aujourdhui(); sauvePanier(true); }
     p.innerHTML = '<p class="soft">Pour les ventes qui ne passent pas par le site : marché, à la maison, cadeau.</p>' +
       '<div class="carte"><div class="grille"><label>Date<input id="v-date" type="date" value="' + esc(panier.date || aujourdhui()) + '"></label><label>Lieu<input id="v-lieu" list="lieux" value="' + esc(panier.lieu) + '" placeholder="Choisis ou écris"><datalist id="lieux">' + lieux.map(x => '<option value="' + esc(x) + '">').join('') + '</datalist></label></div>' +
-      '<div class="boutons">' + ['liquide', 'banque', 'offert'].map(m => '<button data-a="mode" data-r="' + m + '" class="' + (panier.mode === m ? 'on' : '') + '">' + NOMS_MODE[m] + '</button>').join('') + '</div>' +
+      '<p class="soft" style="margin:10px 0 4px">Où as-tu vendu ?</p><div class="boutons"><button data-a="lieu" data-r="-1" class="' + (panier.lieu === 'Maison' ? 'on' : '') + '">🏠 Maison</button>' + marchesVente.map((m, i) => '<button data-a="lieu" data-r="' + i + '" class="' + (panier.lieu === m.lieu ? 'on' : '') + '">🎄 ' + esc(m.lieu) + ' · ' + esc(dateFr(m.date)) + '</button>').join('') + '</div>' +
+      '<p class="soft" style="margin:10px 0 4px">Payé en</p><div class="boutons">' + ['liquide', 'banque', 'offert'].map(m => '<button data-a="mode" data-r="' + m + '" class="' + (panier.mode === m ? 'on' : '') + '">' + NOMS_MODE[m] + '</button>').join('') + '</div>' +
       '<h2 style="margin:14px 0 6px">Touche la photo de ce que tu as vendu</h2><div class="boutons" style="margin:0 0 8px">' + ['Tout'].concat([...new Set(aVendreDetail().map(a => a.categorie))].sort()).map(c => '<button data-a="cat" data-r="' + esc(c) + '" class="' + ((c === 'Tout' ? '' : c).toLowerCase() === chercheVente.toLowerCase() ? 'on' : '') + '">' + esc(c) + '</button>').join('') + '</div>' +
       '<input id="cherche-v" type="search" placeholder="Chercher un nom ou un numéro" aria-label="Chercher" value="' + esc(chercheVente) + '" style="margin-bottom:10px"><div class="vgrille" id="vgrille">' +
         aVendreDetail().map(a => {
@@ -938,6 +943,7 @@ const PAGES = {
     brancher(p, {
       vente: r => sur('Annuler cette vente ? La pièce revient en stock.', () => agir('vente_supprimer', { ref: r })),
       cat: c => { chercheVente = c === 'Tout' ? '' : c; const y = scrollY; afficher(); scrollTo(0, y); },
+      lieu: i => { const m = marchesVente[+i]; panier.lieu = m ? m.lieu : 'Maison'; panier.date = m && m.date > aujourdhui() ? m.date : aujourdhui(); sauvePanier(true); const y = scrollY; afficher(); scrollTo(0, y); },
       vite: id => { const y = scrollY; if (ajouterPanier(id, 1, panier.mode)) { afficher(); scrollTo(0, y); info('Vendu : ' + article(id).nom); } },
       moins: id => { const y = scrollY, i = panier.lignes.findIndex(l => l.id === id); if (i >= 0) { if (panier.lignes[i].quantite > 1) panier.lignes[i].quantite--; else panier.lignes.splice(i, 1); sauvePanier(true); afficher(); scrollTo(0, y); } },
       autre: id => { const a = article(id), b = ouvrirBoite('<h2 style="margin-top:0">' + esc(a.nom) + '</h2><form><label>Prix (€)<input name="prix" inputmode="decimal" value="' + esc(nombre(a.prix) || 0) + '"></label><label>Payé en<select name="paiement">' + ['liquide', 'banque', 'offert'].map(m => '<option value="' + m + '"' + (panier.mode === m ? ' selected' : '') + '>' + NOMS_MODE[m] + '</option>').join('') + '</select></label><div class="boutons"><button class="vert" type="submit">Vendu</button><button type="button" data-fermer>Retour</button></div></form>');
