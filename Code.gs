@@ -174,6 +174,15 @@ function reservesActives_() {
   });
   return out;
 }
+// Photos montrées sur le site : pour une création passée en ancienne, la photo de la ou des pièces vendues (pas la photo de groupe)
+function photoPublique_(r, dispo) {
+  const groupe = String(r.photo || '').trim(), ps = pieces_(r).filter(x => x.s !== 'retiree' && String(x.p || '').trim());
+  if (dispo === 'ancien' && ps.length) {
+    const vendues = ps.filter(x => x.s === 'pris');
+    return (vendues.length ? vendues : ps).map(x => x.p).join('\n');
+  }
+  return groupe || ps.map(x => x.p).join('\n');
+}
 function donneesPubliques_() {
   const cfg = config_();
   const reserves = reservesActives_();
@@ -190,7 +199,7 @@ function donneesPubliques_() {
     }
     return { id: String(r.id), nom: r.nom, categorie: r.categorie, description: r.description,
       prix: dispo === 'ancien' ? 0 : Number(r.prix) || 0,   // pas de prix pour les anciennes créations
-      photo: String(r.photo || '').trim() || pieces_(r).filter(x => x.s !== 'retiree').map(x => x.p).join('\n'),
+      photo: photoPublique_(r, dispo),
       choix: aPieces_(r) && dispo !== 'ancien', pieces: dispo === 'en stock' ? libres_(r).map(x => ({ l: x.l, photo: x.p })) : [],
       reste: reste, disponibilite: dispo, etat: etat,
       essence: String(r.essence || ''), dimensions: String(r.dimensions || ''), finition: String(r.finition || ''),
